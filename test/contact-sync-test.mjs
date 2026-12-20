@@ -96,7 +96,7 @@ try {
   mock.mutate('/dav/books/default/a.vcf',
     'BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid-a\r\nFN:Ana Novak\r\nEMAIL;TYPE=WORK:ana@example.com\r\nEND:VCARD\r\n');
   r = await as(() => sync.syncSourceFor(uKey, src.id));
-  ok(r.books[0].updated === 1 && r.books[0].added === 0, 'one contact updated');
+  ok(r.books[0].updated === 1 && r.books[0].added === 0, 'one contact updated', JSON.stringify(r.books[0]));
   ok(r.books[0].removed === 0, 'and NOTHING removed — the other two were simply not mentioned',
     JSON.stringify(r.books[0]));
   rows = sources.allRowsFor(uKey);

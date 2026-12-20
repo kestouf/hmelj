@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### Fixed: big Google calendars and address books only ever synced their first ~250 items — Google pages its sync answer (507 on the collection) and only the first page was read. Collections synced before this fix are re-read in full once, by themselves
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)
