@@ -1702,7 +1702,12 @@
     "An attachment has no usable content": "An attachment has no usable content",
     "That is not a valid secret": "That is not a valid secret",
     "Those attachments are too large to bundle into one download": "Those attachments are too large to bundle into one download",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Not a language the built-in checker knows — your browser's spellchecker is used instead"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Not a language the built-in checker knows — your browser's spellchecker is used instead",
+    "Permanently delete mail in the Trash after": "Permanently delete mail in the Trash after",
+    "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.": "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.",
+    "Pick the Trash folder first": "Pick the Trash folder first",
+    "Trash emptied of mail older than": "Trash emptied of mail older than",
+    "Trash kept forever": "Trash kept forever"
   },
   "prefixes": [
     [

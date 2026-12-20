@@ -23,6 +23,7 @@ import { zipSync, safeEntryName } from './zip.js';
 import { runFilters } from './filters.js';
 import * as archive from './archive.js';
 import * as autoArchive from './autoArchive.js';
+import * as trashPurge from './trashPurge.js';
 import * as followUps from './followUps.js';
 import * as outOfOffice from './outOfOffice.js';
 import { OwnAddresses, domainsOf as catchAllDomainsOf, effectiveFrom, assertFrom } from './catchAll.js';
@@ -1002,7 +1003,7 @@ app.patch('/api/accounts/:id', (req, res) => {
   const id = req.params.id;
   const viewerKey = currentUser().viewerKey;
   if (accounts.isOwnAccount(viewerKey, id)) {
-    const allowed = ['label', 'color', 'sentFolder', 'draftsFolder', 'trashFolder', 'junkFolder', 'archiveFolder', 'autoArchiveDays', 'hiddenFolders', 'disabled', 'monitorMode', 'pollIntervalMs', 'notificationSchedule', 'folderNotificationSchedules', 'searchIndex', 'snoozeFolder', 'authservId'];
+    const allowed = ['label', 'color', 'sentFolder', 'draftsFolder', 'trashFolder', 'junkFolder', 'archiveFolder', 'autoArchiveDays', 'trashPurgeDays', 'hiddenFolders', 'disabled', 'monitorMode', 'pollIntervalMs', 'notificationSchedule', 'folderNotificationSchedules', 'searchIndex', 'snoozeFolder', 'authservId'];
     const patch = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
     const wasIndexed = !!accounts.getAccount(id)?.searchIndex;
     accounts.updateAccountFields(id, patch);
@@ -5460,6 +5461,9 @@ contactSyncRunner.start();
 // account with autoArchiveDays 0 — every account, until somebody sets one —
 // costs it a comparison a day.
 autoArchive.start();
+// "Delete from the Trash after N days" (server/trashPurge.js): same shape, its
+// own loop. Off on every account until somebody sets a number.
+trashPurge.start();
 // Follow-up reminders: reads the cache, so it does nothing useful without one,
 // but it costs nothing either — with no records there is nothing to check.
 followUps.start();

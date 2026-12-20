@@ -1702,7 +1702,12 @@
     "An attachment has no usable content": "Une pièce jointe n'a pas de contenu utilisable",
     "That is not a valid secret": "Ce n'est pas une clé secrète valide",
     "Those attachments are too large to bundle into one download": "Ces pièces jointes sont trop volumineuses pour un seul téléchargement",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Langue non prise en charge par le correcteur intégré — le correcteur de votre navigateur prend le relais"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Langue non prise en charge par le correcteur intégré — le correcteur de votre navigateur prend le relais",
+    "Permanently delete mail in the Trash after": "Supprimer définitivement les mails de la Corbeille après",
+    "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.": "0 = désactivé. Le délai court à partir du moment où le message est arrivé dans le dossier Corbeille ci-dessus, pas de sa date : un mail que vous venez de supprimer a donc toujours le délai complet. À l'activation, tout ce qui est déjà dans la Corbeille démarre au jour 0. Chaque suppression est inscrite dans l'onglet Journal.",
+    "Pick the Trash folder first": "Choisissez d'abord le dossier Corbeille",
+    "Trash emptied of mail older than": "Corbeille vidée des mails de plus de",
+    "Trash kept forever": "Corbeille conservée sans limite"
   },
   "prefixes": [
     [

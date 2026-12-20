@@ -1702,7 +1702,12 @@
     "An attachment has no usable content": "Priponka nima uporabne vsebine",
     "That is not a valid secret": "To ni veljaven skrivni ključ",
     "Those attachments are too large to bundle into one download": "Te priponke so prevelike za en skupen prenos",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Tega jezika vgrajeni črkovalnik ne pozna — namesto njega se uporablja črkovalnik vašega brskalnika"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Tega jezika vgrajeni črkovalnik ne pozna — namesto njega se uporablja črkovalnik vašega brskalnika",
+    "Permanently delete mail in the Trash after": "Trajno izbriši pošto v Smeteh po",
+    "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.": "0 pomeni izklopljeno. Šteje se od trenutka, ko je sporočilo prišlo v zgornjo mapo Smeti, ne od njegovega datuma – pravkar izbrisana pošta zato vedno dobi celoten čas. Ob vklopu se za vse, kar je že v Smeteh, začne dan 0. Vsako brisanje je zapisano v zavihku Dnevnik.",
+    "Pick the Trash folder first": "Najprej izberite mapo Smeti",
+    "Trash emptied of mail older than": "Smeti se praznijo za pošto, starejšo od",
+    "Trash kept forever": "Smeti se nikoli ne praznijo samodejno"
   },
   "prefixes": [
     [

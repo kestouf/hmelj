@@ -495,6 +495,9 @@ export const store = {
    * outside any request and has no ALS context of its own to read one from. */
   getAutoArchiveRunsFor: (uKey) => loadFor(uKey, 'auto-archive-runs', {}),
   saveAutoArchiveRunsFor(uKey, map) { saveFor(uKey, 'auto-archive-runs', map); return map; },
+  // server/trashPurge.js: per account, when each UID was first seen in the Trash.
+  getTrashPurgeSeenFor: (uKey) => loadFor(uKey, 'trash-purge-seen', {}),
+  saveTrashPurgeSeenFor(uKey, map) { saveFor(uKey, 'trash-purge-seen', map); return map; },
 
   /* Addresses the display-name check must leave alone.
    *

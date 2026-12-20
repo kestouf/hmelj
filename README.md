@@ -147,7 +147,7 @@ over this connection, and installing it as a PWA requires HTTPS.
 - **Subscriptions** — every newsletter sender in one list, with how often they write and how much of it you read; unsubscribe, auto-archive or clear out what has piled up, per row
 - **Subject rules** — shorten machine-generated subjects in the list and in notifications, without touching what is on the server
 - **Folders** — full tree, hide per folder, unread counters, and **create, rename, delete, empty, mute or mark-read straight from a folder's right-click menu** in the sidebar. A new subfolder is nested with that account's own separator, not an assumed one
-- **Archive by date** — *Archive before…* on any folder asks for a date, tells you how many messages that is, and then moves them. Or set **auto-archive** per account and mail older than N days leaves the Inbox once a day on its own, logged each time. Mail that arrived *on* the date you pick stays
+- **Archive by date** — *Archive before…* on any folder asks for a date, tells you how many messages that is, and then moves them. Or set **auto-archive** per account and mail older than N days leaves the Inbox once a day on its own, logged each time. Mail that arrived *on* the date you pick stays. The Trash can empty itself the same way: per account, mail is deleted for good once it has been **in the Trash** for N days — counted from when it was deleted, not from its date, so nothing you just threw away goes early
 
 ### Calendar & contacts
 - **Calendars from anywhere** — CalDAV, Google, Microsoft 365, Exchange, or one that lives in Hmelj itself, all in one month/week/day/agenda view

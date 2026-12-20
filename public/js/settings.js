@@ -3201,6 +3201,12 @@ const Settings = (() => {
                    value="${escAttr(String(foldersAccount()?.autoArchiveDays || 0))}">&nbsp;${I18n.t('days')}</label>
         </div>
         <p class="set-hint" style="grid-column:auto;margin:8px 0 0">${I18n.t('0 is off. Once a day, mail older than this moves from the Inbox and its subfolders into the Archive folder above — never from Sent, Drafts, Trash, Junk or Snoozed. Each sweep is written to the Log tab.')}</p>
+        ${(foldersAccount()?.type || 'imap') === 'imap' ? `<div class="row" style="flex-wrap:wrap;gap:14px 20px;margin-top:12px">
+          <label>${I18n.t('Permanently delete mail in the Trash after')}&nbsp;
+            <input type="number" id="fo-trashpurge" min="0" max="3650" step="1" style="width:5em"
+                   value="${escAttr(String(foldersAccount()?.trashPurgeDays || 0))}">&nbsp;${I18n.t('days')}</label>
+        </div>
+        <p class="set-hint" style="grid-column:auto;margin:8px 0 0">${I18n.t('0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.')}</p>` : ''}
       </div>` : `<p class="set-hint" style="grid-column:auto">${I18n.t("This account is shared with you — pick which of its folders show in your own sidebar. The owner's settings (special folders, sync) aren't shown here.")}</p>`}
       <div class="card-list">
       ${folderList.map((f) => `<div class="card"><div class="row">
@@ -3251,6 +3257,22 @@ const Settings = (() => {
           await API.patchAccount(foldersAccountId, { autoArchiveDays: days });
           if (a) a.autoArchiveDays = days;
           toast(days ? `${I18n.t('Auto-archiving mail older than')} ${days} ${I18n.t('days')}` : I18n.t('Auto-archive off'));
+        } catch (err) { toast('Save failed: ' + err.message); }
+      });
+
+      document.getElementById('fo-trashpurge')?.addEventListener('change', async (e) => {
+        const days = Math.max(0, Math.min(3650, Number(e.target.value) || 0));
+        e.target.value = String(days);
+        const a = state.accounts.find((x) => x.id === foldersAccountId);
+        if (days > 0 && (!a?.trashFolder || /^inbox$/i.test(a.trashFolder))) {
+          toast(I18n.t('Pick the Trash folder first'), 6000);
+          e.target.value = '0';
+          return;
+        }
+        try {
+          await API.patchAccount(foldersAccountId, { trashPurgeDays: days });
+          if (a) a.trashPurgeDays = days;
+          toast(days ? `${I18n.t('Trash emptied of mail older than')} ${days} ${I18n.t('days')}` : I18n.t('Trash kept forever'));
         } catch (err) { toast('Save failed: ' + err.message); }
       });
 

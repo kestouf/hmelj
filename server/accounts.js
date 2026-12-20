@@ -797,6 +797,8 @@ export function saveAccount(input, existingId = null) {
     // that has no Archive folder set rather than inventing somewhere to put
     // mail nobody asked it to move.
     autoArchiveDays: Math.max(0, Number(input.autoArchiveDays ?? prev?.autoArchiveDays ?? 0) || 0),
+    // server/trashPurge.js — 0 (the default) keeps the Trash forever.
+    trashPurgeDays: Math.max(0, Math.min(3650, Number(input.trashPurgeDays ?? prev?.trashPurgeDays ?? 0) || 0)),
     hiddenFolders: input.hiddenFolders || prev?.hiddenFolders || [],
     // Where snoozed mail waits (server/snooze.js). Empty means "not chosen
     // yet" — the folder is created on the first snooze and the name written

@@ -1702,7 +1702,12 @@
     "An attachment has no usable content": "Ein Anhang hat keinen verwendbaren Inhalt",
     "That is not a valid secret": "Das ist kein gültiger Schlüssel",
     "Those attachments are too large to bundle into one download": "Diese Anhänge sind zu groß für einen gemeinsamen Download",
-    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Keine Sprache, die die eingebaute Prüfung kennt — stattdessen wird die Rechtschreibprüfung deines Browsers verwendet"
+    "Not a language the built-in checker knows — your browser's spellchecker is used instead": "Keine Sprache, die die eingebaute Prüfung kennt — stattdessen wird die Rechtschreibprüfung deines Browsers verwendet",
+    "Permanently delete mail in the Trash after": "Mails im Papierkorb endgültig löschen nach",
+    "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.": "0 bedeutet aus. Gezählt ab dem Zeitpunkt, an dem die Nachricht im obigen Papierkorb-Ordner gelandet ist, nicht ab ihrem Datum – gerade gelöschte Mails bekommen also immer die volle Frist. Beim Einschalten beginnt für alles, was schon im Papierkorb liegt, Tag 0. Jede Löschung wird im Protokoll festgehalten.",
+    "Pick the Trash folder first": "Wählen Sie zuerst den Papierkorb-Ordner",
+    "Trash emptied of mail older than": "Papierkorb wird geleert von Mails älter als",
+    "Trash kept forever": "Papierkorb wird nie automatisch geleert"
   },
   "prefixes": [
     [

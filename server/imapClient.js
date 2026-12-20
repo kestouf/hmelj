@@ -546,6 +546,27 @@ export async function emptyFolder(path) {
 }
 
 /**
+ * What server/trashPurge.js needs to know about a folder: every UID in it,
+ * and the UIDVALIDITY those UIDs are valid under. Read-only.
+ */
+export async function trashSnapshot(path) {
+  return withMailbox(path, async (c) => {
+    const uids = await c.search({ all: true }, { uid: true });
+    return { validity: String(c.mailbox?.uidValidity ?? ''), uids: uids || [] };
+  }, true);
+}
+
+/** Permanently removes exactly these UIDs (\Deleted + expunge of just them),
+ *  whatever the account's Delete setting — used by the Trash purge only. */
+export async function purgeMessages(path, uids) {
+  if (!uids.length) return { deleted: 0 };
+  return withMailbox(path, async (c) => {
+    await withLongTimeout(c, EMPTY_FOLDER_TIMEOUT_MS, () => c.messageDelete(uids, { uid: true }));
+    return { deleted: uids.length };
+  });
+}
+
+/**
  * Every uid in this folder that arrived strictly BEFORE `before` — the set
  * "archive everything older than this" acts on.
  *
