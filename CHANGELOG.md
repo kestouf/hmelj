@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### AI tools, off unless an administrator sets an API key or a local model (Settings › Admin › AI tools, or AI_* variables): ✨ menu in the composer (correct keeping the formatting, rephrase, more professional, shorter, translate) and ✨ Summarise on an open message
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)

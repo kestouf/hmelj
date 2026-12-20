@@ -375,6 +375,9 @@
         <!-- Spell-check language. Shows the auto-detected code (dimmed) until
              it's pinned; hidden entirely when spell checking is off or the
              browser has no Custom Highlight API. See public/js/proofread.js. -->
+        <!-- "Correct with AI" (public/js/aiCorrect.js, server/aiAssist.js).
+             Hidden unless the server has an AI endpoint configured. -->
+        <button id="c-ai" class="pf-lang c-ai" title="AI: correct, rephrase, shorten, translate" tabindex="-1" hidden>✨ AI ▾</button>
         <button id="c-lang" class="pf-lang pf-lang-auto" title="Spell-check language" tabindex="-1" hidden>AUTO</button>
         <label class="mini-toggle" title="Plain text mode"><input type="checkbox" id="c-plain" tabindex="-1"> Plain</label>
       </div>
@@ -552,6 +555,7 @@
 <script src="/js/proofread.js"></script>
 <script src="/js/composeGuards.js"></script>
 <script src="/js/unreadFirst.js"></script>
+<script src="/js/aiCorrect.js"></script>
 <script src="/js/compose.js"></script>
 <script src="/js/eventTime.js"></script>
 <script src="/js/fromAddress.js"></script>

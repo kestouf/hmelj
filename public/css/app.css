@@ -1393,6 +1393,30 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
 }
 .pf-lang:hover { background: var(--hover); }
 .pf-lang-auto { color: var(--text-dim); border-style: dashed; }
+/* "Correct with AI" chip and its preview (compose.js#aiCorrect). */
+.c-ai { margin-right: 6px; letter-spacing: 0; white-space: nowrap; flex-shrink: 0; }
+.ai-preview .ai-del { margin-right: 2px; }
+.c-ai[disabled] { opacity: .55; cursor: progress; }
+.ai-preview { max-height: 55vh; overflow: auto; white-space: pre-wrap; line-height: 1.5;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-alt, transparent); }
+.ai-preview .ai-del { color: #c62828; background: rgba(198, 40, 40, .12); text-decoration: line-through; }
+.ai-preview .ai-ins { color: #2e7d32; background: rgba(46, 125, 50, .14); text-decoration: none; border-radius: 3px; }
+.ai-preview .ai-sep { display: block; height: 0; margin: 6px 0; border-top: 1px dashed var(--border); }
+.mv-act-ai { font-size: calc(15px * var(--ui-scale)); }
+/* On a phone the actions row holds five 44px buttons with ✨, which left an
+   unsubscribe offer beside them squeezed to nothing — its label wrapped and
+   spilled under ✨. There the offer keeps its natural width and, when the two
+   no longer fit side by side, the buttons drop to the next line as a group
+   (.mv-actions wraps). ✨ is an emoji, drawn larger than the SVG icons at the
+   same font size, so it is brought down to match them. */
+@media (max-width: 900px) {
+  .mv-actions-left { flex: 1 0 auto; min-width: auto; }
+  .mv-unsub-banner .link-btn { white-space: nowrap; }
+  .mv-actions .mv-act-ai { font-size: calc(18px * var(--ui-scale)); }
+}
+.mv-act-busy { animation: ai-pulse 1s ease-in-out infinite; }
+@keyframes ai-pulse { 50% { opacity: .35; } }
+.ai-note { margin-top: 8px; color: var(--text-dim); font-size: calc(12px * var(--ui-scale)); }
 .compose-editor-plain { min-height: 200px; border: none; resize: vertical; background: transparent; font-family: ui-monospace, monospace; }
 /* The composer's attachments, pinned between the message and the footer
    (see index.html). One line: more files than fit scroll sideways rather than
@@ -2611,6 +2635,10 @@ label:has(> .set-help) .set-help { margin-left: auto; }
   .editor-toolbar .tb-scroll button { flex: 0 0 auto; min-height: 34px; }
   /* The spacer would eat the width the scroller needs to overflow into. */
   .editor-toolbar .spacer { flex: 0 0 4px; }
+  /* ✨ alone: "✨ AI ▾" sits outside the scroller with the language chip and
+     the Plain toggle, and on a phone that row has no width to spare. */
+  .c-ai { font-size: 0; min-height: 34px; padding: 2px 8px; margin-right: 4px; }
+  .c-ai::before { content: '✨'; font-size: 16px; }
   /* A finger is not a mouse pointer. */
   .compose-popover .pop-swatch { width: 28px; height: 28px; }
   .compose-popover .pop-row { padding: 9px 10px; }

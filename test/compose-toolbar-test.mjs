@@ -151,8 +151,10 @@ console.log('\na quote you made and a quote Hmelj made are the same object');
 
 console.log('\nplain-text mode');
 {
-  ok(/if \(b\.dataset\.panel !== 'emoji' && b\.id !== 'c-lang'\) b\.disabled = plain/.test(src),
+  ok(/if \(b\.dataset\.panel !== 'emoji' && b\.id !== 'c-lang' && b\.id !== 'c-ai'\) b\.disabled = plain/.test(src),
     'emoji stays enabled in plain text — it inserts a character, not formatting');
+  ok(src.includes('function aiPlainParts'),
+    'and so does "Correct with AI", which corrects the plain text above the quote and the signature');
   ok(src.includes('function insertEmoji'), 'and insertEmoji has a textarea path for that mode');
   ok(/setRangeText/.test(src), 'which writes at the caret rather than appending');
 }
