@@ -175,6 +175,23 @@ console.log('\nkeys pressed inside the message body are forwarded, not lost');
   ok(calls.reply?.uid === 2, 'a key from inside the body still acts', calls.error);
 }
 
+console.log('\nCtrl+A selects the messages, not the page — but only over the list');
+{
+  const { ctx, fire } = makeCtx({ messages: MSGS });
+  let selected = 0, onScreen = true;
+  ctx.selectAllMessages = () => { selected++; };
+  ctx.listOnScreen = () => onScreen;
+  ok(fire({ key: 'a', ctrlKey: true }) === true && selected === 1, 'with the list on screen, Ctrl+A selects every message and the browser does not select the page');
+  onScreen = false;
+  ok(fire({ key: 'a', ctrlKey: true }) === false && selected === 1, 'with no list on screen (calendar, a message full screen) it is left to the browser');
+  onScreen = true;
+  ctx.__frameKey({ key: 'a', ctrlKey: true, shiftKey: false, altKey: false, metaKey: false });
+  ok(selected === 1, 'inside an open message, Ctrl+A still selects that message\'s text');
+  const typing = makeCtx({ messages: MSGS, activeTag: 'INPUT' });
+  let n = 0; typing.ctx.selectAllMessages = () => { n++; }; typing.ctx.listOnScreen = () => true;
+  ok(typing.fire({ key: 'a', ctrlKey: true }) === false && n === 0, 'and in a text field it selects the field, as always');
+}
+
 console.log('\nevery binding is reachable and documented');
 {
   const { ctx } = makeCtx({ messages: MSGS });

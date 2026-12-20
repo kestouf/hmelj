@@ -5282,6 +5282,23 @@ function selectWhere(pick) {
   updateSelectToolbar(); renderList();
 }
 
+/** Is the message list what the user is looking at — not the calendar, not a
+ *  full-screen message on a phone? Ctrl+A belongs to the browser otherwise. */
+function listOnScreen() {
+  const pane = $('#msg-list-pane');
+  if (!pane || pane.hidden || !pane.offsetParent) return false;
+  const r = pane.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+}
+
+/** Ctrl+A: every row on this page, entering selection mode for it. The
+ *  banner then offers the rest of the list, exactly as after "All". */
+function selectAllMessages() {
+  if (!state.messages.length) return;
+  if (!state.selectMode) setSelectMode(true);
+  selectWhere(null);
+}
+
 /** The "0 selected" button's menu. */
 function showSelectMenu(btn) {
   const r = btn.getBoundingClientRect();
