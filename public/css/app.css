@@ -3205,6 +3205,10 @@ body.no-accounts #folder-list li:not([data-path="__CALENDAR__"]) { display: none
    and a title truncated to three characters is noise — the day opens on tap. */
 .cal-month.compact .cal-grid { grid-template-rows: repeat(6, minmax(56px, 1fr)); }
 .cal-month.compact .cal-cell { cursor: pointer; }
+/* Clicking empty space in a day creates an event there (calendar.js#newEventOn). */
+.cal-month:not(.compact) .cal-cell, .cal-daycol, .cal-allday-cell { cursor: cell; }
+.cal-month:not(.compact) .cal-cell:hover, .cal-allday-cell:hover { background: color-mix(in srgb, var(--accent, #2563eb) 6%, transparent); }
+.cal-month:not(.compact) .cal-cell .cal-chip, .cal-daycol .cal-block, .cal-allday-cell .cal-chip { cursor: pointer; }
 .cal-dots { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 4px; }
 .cal-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--c, var(--accent)); }
 
