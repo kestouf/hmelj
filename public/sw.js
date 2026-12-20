@@ -10,7 +10,7 @@
 //    exist. What this branch contributes is the SIGNAL — the X-Hmelj-Offline
 //    503 below is how api.js tells "nothing answered" from "the server said no",
 //    and it is what makes it reach for the offline store.
-const VERSION = 'hmelj-20261220102';
+const VERSION = 'hmelj-20261220103';
 const SHELL = [
   '/',
   '/index.html',
@@ -57,6 +57,7 @@ const SHELL = [
   '/js/shortcuts.js',
   '/js/composeGuards.js',
   '/js/unreadFirst.js',
+  '/js/pullRefresh.js',
   '/js/app.js',
   // Icons drawn into the app's own chrome (see app.js#iconHtml). They are in
   // the shell rather than left to runtime caching because they are on the

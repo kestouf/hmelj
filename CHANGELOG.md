@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### Pull to refresh on a phone refreshes the message list instead of reloading the whole app
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Spell check: a message in a language Hmelj has no dictionary for is left to the browser's spell checker instead of being underlined throughout (#22)

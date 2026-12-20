@@ -8112,6 +8112,17 @@ function bindToolbar() {
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('.layout-menu-wrap')) $('#layout-menu').classList.remove('open'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#layout-menu').classList.remove('open'); });
+  // Pull down on the list = the ⟳ button, rather than the browser reloading
+  // the whole app (public/js/pullRefresh.js). Resolves once that refresh —
+  // or a background sync already doing the same work — has finished.
+  PullRefresh.attach($('#msg-list'), $('#msg-list-pane'), async () => {
+    $('#btn-refresh').click();
+    const until = Date.now() + 30e3;
+    await new Promise((r) => setTimeout(r, 50));
+    while ((manualRefreshInFlight || backgroundSyncActive) && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }, () => !state.selectMode && !$('#btn-refresh').hidden);
   $('#btn-refresh').addEventListener('click', async () => {
     // Offline this button is the offline marker (see applyOfflineMarkers), and
     // pressing it asks a question rather than starting a sync there is no
