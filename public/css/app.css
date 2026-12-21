@@ -2374,6 +2374,15 @@ label:has(> .set-help) .set-help { margin-left: auto; }
      (both unconditional, desktop-oriented rules) — on mobile a message is
      always shown full-screen when open, regardless of that desktop setting. */
   #content.mobile-show-message .reading-pane { display: block; }
+  /* The reading pane scrolls up and down, never sideways, on a phone. A
+     message too wide for the screen (an email template with a fixed
+     min-width, say) scrolls INSIDE its own frame — messageFrame.js gives the
+     frame's document overflow-x:auto for exactly that — and nothing in it may
+     widen the pane: when something did, the header card, the action buttons
+     and every line of text were cut off at the right edge together. */
+  #content.mobile-show-message .reading-pane { overflow-x: hidden; }
+  #message-view, #message-view .mv-card, #message-view .mv-header-card { max-width: 100%; min-width: 0; }
+  #message-view iframe.mv-body-frame { max-width: 100%; min-width: 0; }
   /* #content (not .content) so this reliably beats .content.pane-right
      .msg-list-pane { flex: 0 0 var(--list-col) } further down — that rule's
      3 classes still lose to an ID regardless of source order, which matters
