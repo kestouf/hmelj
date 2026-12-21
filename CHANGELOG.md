@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### "Mark as unread" button on an open message, next to Reply — on a phone it also goes back to the list, as Gmail does
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Compose window: a third size that fills almost the whole window, on the same button (desktop)
