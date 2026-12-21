@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### On a phone, a long press on a message selects it and enters selection mode (as in Gmail); a long press once selecting opens the quick-actions menu. Android Chrome no longer opens that menu on top of the press
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Compose window: a third size that fills almost the whole window, on the same button (desktop)
