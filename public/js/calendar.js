@@ -46,7 +46,7 @@ const Calendar = (() => {
   const addMonths = (d, n) => { const t = new Date(d); t.setDate(1); t.setMonth(t.getMonth() + n); return t; };
 
   /** How many day columns the week view draws — see the note in range(). */
-  const weekDays = () => (isNarrow() ? 3 : 7);
+  const weekDays = () => (isNarrow() ? 4 : 7);
 
   /** Settings → General → Week starts on. Monday unless the user says Sunday. */
   const sundayFirst = () => state.settings?.weekStart === 'sunday';
@@ -74,7 +74,7 @@ const Calendar = (() => {
       }
       case 'week': {
         const n = weekDays();
-        // On a phone the "week" is three days starting from the anchor, not
+        // On a phone the "week" is four days starting from the anchor, not
         // seven starting from Monday. Seven columns at 380px is 45px each,
         // which fits neither a title nor a legible time — and the obvious CSS
         // fix (scroll the grid sideways) desynchronises the day header from the
@@ -279,7 +279,7 @@ const Calendar = (() => {
   }
 
   /** Week and Day share one time grid — Day is a week of one column, which is
-   *  also what makes the week view usable on a phone: it shows three days and
+   *  also what makes the week view usable on a phone: it shows four days and
    *  scrolls, rather than seven columns of nothing. */
   function renderWeek(r) {
     const days = [];
