@@ -9,6 +9,9 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### Calendar on a computer: drag the grid sideways with the mouse, or swipe two fingers on a trackpad, to page — a plain click still works as before
+### Calendar on a phone: swiping moves only the days, the way a phone calendar does — the hours and weekday names stay put while the neighbouring days are drawn alongside and follow the finger; paging no longer waits on the server, the pages either side are fetched ahead; the page no longer jumps up or down from one to the next (the all-day band stays, the title no longer wraps — the ‹ › arrows give it their room)
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Compose window: a third size that fills almost the whole window, on the same button (desktop)

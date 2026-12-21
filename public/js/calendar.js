@@ -37,7 +37,12 @@ const Calendar = (() => {
   let opened = false;
 
   const el = (id) => document.getElementById(id);
-  const body = () => el('cal-body');
+  // Where the views draw. Normally the grid itself; the swipe ribbon points it
+  // at a copy for a moment to draw the neighbouring pages (see buildGhosts),
+  // so the page under the finger is never re-rendered mid-gesture — replacing
+  // the element a touch started on stops that touch's moves from arriving.
+  let renderTarget = null;
+  const body = () => renderTarget || el('cal-body');
 
   /* ---------- periods ---------- */
 
@@ -81,7 +86,9 @@ const Calendar = (() => {
         // columns beneath it the moment either one is scrolled on its own.
         // Rendering fewer columns has neither problem.
         const from = n === 7 ? startOfWeek(anchor) : startOfDay(anchor);
-        return { from, to: addDays(from, n), fetchFrom: addDays(from, -7), fetchTo: addDays(from, n + 7) };
+        // A page either side, so swiping to the next one paints from what is
+        // already held (see step) instead of waiting on the server.
+        return { from, to: addDays(from, n), fetchFrom: addDays(from, -Math.max(7, n)), fetchTo: addDays(from, n + Math.max(7, n)) };
       }
       case 'agenda': {
         const from = startOfDay(anchor);
@@ -93,7 +100,9 @@ const Calendar = (() => {
         // Six rows always. A month grid that is five rows tall in one month and
         // six in the next jumps every time you page through it.
         const gridTo = addDays(gridFrom, 42);
-        return { from: gridFrom, to: gridTo, fetchFrom: addDays(gridFrom, -7), fetchTo: addDays(gridTo, 7) };
+        // The neighbouring months too (their grids start at most six weeks
+        // away), for the same reason as the week view's padding.
+        return { from: gridFrom, to: gridTo, fetchFrom: addDays(gridFrom, -42), fetchTo: addDays(gridTo, 42) };
       }
     }
   }
@@ -124,6 +133,10 @@ const Calendar = (() => {
    *  a grid cell its own `day` says it is not in. */
   const dayKeyUtc = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 
+  /** The window `events` covers, from the last load — what step() can paint
+   *  from at once. */
+  let held = null;
+
   async function load({ quiet = false } = {}) {
     const seq = ++loadSeq;
     const r = range();
@@ -135,6 +148,7 @@ const Calendar = (() => {
       ]);
       if (seq !== loadSeq) return; // a newer navigation owns the view
       events = evRes.events || [];
+      held = { from: r.fetchFrom.getTime(), to: r.fetchTo.getTime() };
       timezone = evRes.timezone || timezone;
       calendars = calRes.calendars || [];
       windowInfo = calRes.window || null;
@@ -304,6 +318,8 @@ const Calendar = (() => {
       const list = (groups.get(dayKeyOf(d)) || []).filter((ev) => ev.allDay);
       return `<div class="cal-allday-cell">${list.map((ev) => chip(ev)).join('')}</div>`;
     }).join('');
+    // On a phone the band is always there, empty or not: pages swiped past one
+    // another would otherwise jump up and down as it came and went.
     const hasAllDay = days.some((d) => (groups.get(dayKeyOf(d)) || []).some((ev) => ev.allDay));
 
     const hours = Array.from({ length: 24 }, (_, h) =>
@@ -329,9 +345,12 @@ const Calendar = (() => {
       return `<div class="cal-daycol" data-day="${dayKeyOf(d)}">${blocks}</div>`;
     }).join('');
 
+    // A repaint of the same kind of view (new data, the next page) keeps the
+    // hours that were in view; only a fresh one opens on the working day.
+    const wasAt = body().querySelector('.cal-time-scroll')?.scrollTop;
     body().innerHTML = `<div class="cal-time${view === 'day' ? ' one-day' : ''}" style="--days:${days.length}">
       <div class="cal-time-head"><div class="cal-gutter-head"></div><div class="cal-heads">${head}</div></div>
-      ${hasAllDay ? `<div class="cal-allday"><div class="cal-gutter-head">${esc(I18n.t('All day'))}</div>
+      ${hasAllDay || isNarrow() ? `<div class="cal-allday"><div class="cal-gutter-head">${esc(I18n.t('All day'))}</div>
         <div class="cal-allday-cells">${allDayBand}</div></div>` : ''}
       <div class="cal-time-scroll">
         <div class="cal-gutter">${hours}</div>
@@ -342,7 +361,7 @@ const Calendar = (() => {
     // Open on the working day, not on midnight — three hours of empty night at
     // the top is what every calendar scrolls past on load.
     const scroll = body().querySelector('.cal-time-scroll');
-    if (scroll) scroll.scrollTop = (7 / 24) * scroll.scrollHeight;
+    if (scroll) scroll.scrollTop = wasAt != null ? wasAt : (7 / 24) * scroll.scrollHeight;
   }
 
   /** A red line at the current time, when today is on screen. */
@@ -998,12 +1017,22 @@ const Calendar = (() => {
 
   /* ---------- navigation ---------- */
 
+  /** The anchor `n` pages away. A page moves by exactly what is on screen,
+   *  which on a phone is three days rather than seven — paging by a week there
+   *  would skip four days. */
+  function stepped(from, n) {
+    if (view === 'month') return addMonths(from, n);
+    if (view === 'week') return addDays(from, weekDays() * n);
+    return addDays(from, view === 'agenda' ? 30 * n : n);
+  }
+
   function step(n) {
-    if (view === 'month') anchor = addMonths(anchor, n);
-    // A page moves by exactly what is on screen, which on a phone is three days
-    // rather than seven — paging by a week there would skip four days.
-    else if (view === 'week') anchor = addDays(anchor, weekDays() * n);
-    else anchor = addDays(anchor, view === 'agenda' ? 30 * n : n);
+    anchor = stepped(anchor, n);
+    // Already holding that page (load fetches one either side)? Paint it now,
+    // and let the refresh — which also brings in the page after it — land in
+    // the background. Otherwise this is a jump and has to wait.
+    const r = range();
+    if (held && r.from.getTime() >= held.from && r.to.getTime() <= held.to) render();
     load({ quiet: true });
   }
 
@@ -1105,21 +1134,239 @@ const Calendar = (() => {
       else if (e.key === 'a') setView('agenda');
     });
 
-    // Swipe to page, on the grid only. Vertical movement is left alone so the
-    // week view's own scrolling still works.
-    let sx = 0, sy = 0, tracking = false;
+    // Swipe to page, on the grid only — the way a phone calendar does it: only
+    // the days move. The hours down the side, the weekday names over the month
+    // and the toolbar stay put; the neighbouring days are drawn either side of
+    // the ones on screen as the drag starts and travel with them, so the next
+    // page is already there under the finger rather than appearing once it
+    // lifts. Vertical movement is left alone so the week view's own scrolling
+    // still works: the gesture decides which way it is going after a few
+    // pixels, and only a sideways one is ours.
+    let sx = 0, sy = 0, st = 0, tracking = false, mode = null, dx = 0;
+    // True while a page is sliding into place: a new gesture then waits, or
+    // it would pull the ghosts out from under that animation.
+    let busy = false;
+    // The parts that slide, and the copies of the neighbouring pages' parts.
+    let strips = [], ghosts = [], pinned = [], clipped = [];
     const surface = el('calendar-view');
+    const STRIPS = '.cal-grid, .cal-heads, .cal-allday-cells, .cal-cols';
+    const width = () => strips[0]?.offsetWidth || body().clientWidth || window.innerWidth;
+    const backdrop = (node) => {
+      // Opaque only: a tinted, see-through backdrop would let the days
+      // sliding underneath show through the hours.
+      for (let n = node; n; n = n.parentElement) {
+        const c = getComputedStyle(n).backgroundColor;
+        const m = c && c.match(/rgba?\(([^)]+)\)/);
+        if (m && (m[1].split(',')[3] === undefined || parseFloat(m[1].split(',')[3]) >= 1)) return c;
+      }
+      return getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#1b1f24';
+    };
+
+    /** The pages either side are drawn, from what is held (load fetches one
+     *  page each way), into a box the size of the grid kept off screen; their
+     *  day parts are then moved in beside this page's own, in the same rows, so
+     *  they line up with it and scroll with it. Nothing on this page is
+     *  re-rendered: replacing the element a touch started on would stop that
+     *  touch's moves from arriving. */
+    const buildGhosts = () => {
+      dropGhosts();
+      const b = el('cal-body');
+      strips = [...b.querySelectorAll(STRIPS)];
+      if (!strips.length && b.firstElementChild) strips = [b.firstElementChild]; // agenda: the whole list
+      if (!strips.length) return;
+      const sel = (n) => STRIPS.split(', ').find((q) => n.matches(q));
+      const bg = backdrop(b);
+      // Whatever stays put covers the days sliding underneath it.
+      for (const g of b.querySelectorAll('.cal-gutter, .cal-gutter-head')) {
+        pinned.push(g);
+        g.style.position = 'relative'; g.style.zIndex = '5'; g.style.background = bg;
+        // The hours column is only as tall as the visible area — its labels
+        // overflow it — so its backdrop would stop half way down the day.
+        if (g.classList.contains('cal-gutter')) g.style.minHeight = g.scrollHeight + 'px';
+      }
+      for (const n of strips) {
+        const p = n.parentElement;
+        if (!clipped.includes(p)) {
+          clipped.push(p);
+          if (getComputedStyle(p).position === 'static') p.style.position = 'relative';
+          p.style.overflowX = 'hidden';
+        }
+      }
+      const real = anchor;
+      const off = document.createElement('div');
+      off.className = 'cal-body';
+      off.setAttribute('aria-hidden', 'true');
+      off.style.cssText = `position:fixed;left:-10000px;top:0;width:${b.offsetWidth}px;height:${b.offsetHeight}px;visibility:hidden;`;
+      b.parentElement.appendChild(off);
+      try {
+        for (const dir of [-1, 1]) {
+          anchor = stepped(real, dir);
+          renderTarget = off;
+          render();
+          strips.forEach((n) => {
+            const q = sel(n);
+            let g = q ? off.querySelector(q) : off.firstElementChild;
+            if (!g) { // e.g. this page has all-day events and that one has none
+              g = n.cloneNode(true);
+              for (const c of g.children) c.innerHTML = '';
+            }
+            g.classList.add('cal-ghost');
+            g.setAttribute('aria-hidden', 'true');
+            g.style.cssText += `;position:absolute;left:${n.offsetLeft}px;top:${n.offsetTop}px;width:${n.offsetWidth}px;height:${n.offsetHeight}px;pointer-events:none;`;
+            n.parentElement.appendChild(g);
+            ghosts.push({ dir, el: g });
+          });
+          off.innerHTML = '';
+        }
+      } finally {
+        off.remove();
+        renderTarget = null;
+        anchor = real;
+        // render() set the title for each neighbour; put this page's back.
+        el('cal-period').textContent = periodLabel();
+      }
+    };
+    const dropGhosts = () => {
+      for (const g of ghosts) g.el.remove();
+      for (const g of pinned) { g.style.position = ''; g.style.zIndex = ''; g.style.background = ''; g.style.minHeight = ''; }
+      for (const p of clipped) { p.style.position = ''; p.style.overflowX = ''; }
+      for (const n of strips) { n.style.transition = ''; n.style.transform = ''; }
+      ghosts = []; pinned = []; clipped = []; strips = [];
+    };
+    const slide = (x, ms = 0) => {
+      const w = width();
+      const tr = ms ? `transform ${ms}ms cubic-bezier(.2,.7,.3,1)` : 'none';
+      for (const n of strips) { n.style.transition = tr; n.style.transform = x ? `translateX(${x}px)` : ''; }
+      for (const g of ghosts) { g.el.style.transition = tr; g.el.style.transform = `translateX(${x + g.dir * w}px)`; }
+    };
+    const settle = () => dropGhosts();
+    const begin = (x, y) => { sx = x; sy = y; st = Date.now(); tracking = true; mode = null; dx = 0; };
+    /** Returns true once the gesture is a sideways one, i.e. ours. */
+    const move = (x, y) => {
+      dx = x - sx;
+      const dy = y - sy;
+      if (!mode) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return false;
+        mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+        if (mode === 'x') buildGhosts();
+      }
+      if (mode !== 'x') return false;
+      slide(dx);
+      return true;
+    };
     surface.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1) { tracking = false; return; }
-      sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+      if (busy || e.touches.length !== 1 || e.target.closest('.modal-backdrop, input, textarea, select')) { tracking = false; return; }
+      begin(e.touches[0].clientX, e.touches[0].clientY);
     }, { passive: true });
-    surface.addEventListener('touchend', (e) => {
+    surface.addEventListener('touchmove', (e) => {
+      if (!tracking) return;
+      // No vertical scroll under a sideways drag.
+      if (move(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    // The same with a mouse on a computer: press on the grid and drag sideways.
+    // A plain click still creates or opens as before — only a drag of more than
+    // a few pixels pages, and the click that ends that drag is swallowed.
+    let mouseDragged = false;
+    surface.addEventListener('mousedown', (e) => {
+      if (busy || e.button !== 0 || !e.target.closest('#cal-body') || e.target.closest('.modal-backdrop, input, textarea, select')) return;
+      mouseDragged = false;
+      begin(e.clientX, e.clientY);
+      const onMove = (ev) => {
+        if (!tracking) return;
+        if (move(ev.clientX, ev.clientY)) {
+          if (!mouseDragged) { mouseDragged = true; window.getSelection()?.removeAllRanges(); document.body.classList.add('cal-dragging'); }
+          ev.preventDefault();
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        document.body.classList.remove('cal-dragging');
+        finish();
+        // The click that ends a drag fires right after this, if it fires at
+        // all (not when the button came up outside the calendar) — so the
+        // flag that swallows it must not outlive this moment.
+        if (mouseDragged) setTimeout(() => { mouseDragged = false; }, 0);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+    surface.addEventListener('click', (e) => {
+      if (mouseDragged) { mouseDragged = false; e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
+    // And a two-finger sideways swipe on a trackpad (or shift + wheel): the
+    // pages follow the fingers, and the page turns as soon as they have gone a
+    // quarter of the way — not once the trackpad falls silent, which with its
+    // momentum is a second later and felt like the calendar hesitating before
+    // snapping. A trackpad cannot say when the fingers lift, so the momentum
+    // that follows is swallowed until it has died out, rather than turning
+    // another page.
+    let wheelIdle = null, wheelLock = false, wheelLockTimer = null, lastAbs = 0;
+    const lockWheel = () => {
+      wheelLock = true;
+      clearTimeout(wheelLockTimer);
+      wheelLockTimer = setTimeout(() => { wheelLock = false; }, 180);
+    };
+    // Listened for on the window and matched by position, not by target: the
+    // page that turned has been re-rendered, and the element the pointer was
+    // over when the gesture began is gone — events still aimed at it would
+    // otherwise be missed until the pointer moved.
+    window.addEventListener('wheel', (e) => {
+      const ddx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+      if (!ddx || Math.abs(ddx) < Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+      const b = el('cal-body');
+      if (!b || !b.offsetParent) return;
+      const r = b.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+      if (e.target.closest?.('.modal-backdrop')) return;
+      e.preventDefault();
+      const abs = Math.abs(ddx), rising = abs > lastAbs * 1.5 + 2;
+      lastAbs = abs;
+      if (busy) { lockWheel(); return; }
+      if (wheelLock) {
+        // Momentum only ever slows down; deltas growing again are the fingers
+        // starting a new swipe, which must not be swallowed with the tail.
+        if (!rising) { lockWheel(); return; }
+        wheelLock = false; clearTimeout(wheelLockTimer);
+      }
+      if (!tracking) { begin(0, 0); mode = 'x'; buildGhosts(); }
+      const w = width();
+      dx = Math.max(-w, Math.min(w, dx - ddx));
+      slide(dx);
+      clearTimeout(wheelIdle);
+      if (Math.abs(dx) >= w * 0.25) { st = 0; finish(); lockWheel(); return; }
+      // A short nudge that stops: back into place.
+      wheelIdle = setTimeout(() => { st = 0; finish(); lockWheel(); }, 90);
+    }, { passive: false });
+    const finish = () => {
       if (!tracking) return;
       tracking = false;
-      const dx = (e.changedTouches[0]?.clientX ?? sx) - sx;
-      const dy = (e.changedTouches[0]?.clientY ?? sy) - sy;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) step(dx < 0 ? 1 : -1);
-    }, { passive: true });
+      if (mode !== 'x') return;
+      const w = width();
+      const fast = Math.abs(dx) > 40 && Math.abs(dx) / Math.max(1, Date.now() - st) > 0.5;
+      busy = true;
+      if (Math.abs(dx) < w * 0.22 && !fast) { slide(0, 180); setTimeout(() => { settle(); busy = false; }, 190); return; }
+      const dir = dx < 0 ? 1 : -1;
+      // The neighbour slides fully into place; then it BECOMES the page — the
+      // real grid is re-rendered for it exactly where the copy was, so the
+      // swap does not show.
+      const ms = Math.round(Math.max(120, Math.min(260, (w - Math.abs(dx)) / 1.6)));
+      slide(-dir * w, ms);
+      setTimeout(() => {
+        // Same hours in view after the swap as before it — render() would
+        // otherwise put every new page back at 07:00.
+        const keep = body().querySelector('.cal-time-scroll')?.scrollTop;
+        step(dir);
+        const sc = body().querySelector('.cal-time-scroll');
+        if (sc && keep != null) sc.scrollTop = keep;
+        settle();
+        busy = false;
+      }, ms + 10);
+    };
+    surface.addEventListener('touchend', finish, { passive: true });
+    surface.addEventListener('touchcancel', () => { if (tracking && mode === 'x') { slide(0, 180); setTimeout(settle, 190); } tracking = false; }, { passive: true });
 
     // A phone rotated into landscape crosses the narrow threshold, and the
     // month grid has to switch between dots and titles when it does.
