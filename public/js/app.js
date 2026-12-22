@@ -5570,7 +5570,8 @@ function buildRow(m) {
   bindLongPress(li, (x, y) => {
     if (state.selectMode) { showMessageMenu(m, x, y); return; }
     swallowClickUntil = Date.now() + 700;
-    try { navigator.vibrate?.(15); } catch { /* not allowed here — nothing lost */ }
+    // No vibrate() of our own: Android already gives its long-press buzz for
+    // the same press, and a second one right after felt like two presses.
     for (const k of rowKeys(m)) state.selected.add(k);
     state.selectAnchorKey = rowKey(m);
     // Re-renders the list with this row already ticked (it never clears the
