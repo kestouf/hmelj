@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### Fixed: tapping a new-mail notification on a phone often opened the app on the inbox instead of that mail — the tap now waits for the app to finish starting, and survives a background app that was frozen or reloaded (the service worker leaves the tap for the page to pick up); in the unified inbox the mail opens there rather than switching account
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Compose window: a third size that fills almost the whole window, on the same button (desktop)
