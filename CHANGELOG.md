@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### Selecting no longer moves the list: the selection strip takes the place of the icon row at its exact height instead of adding a row under it, the count stays on one line, in Table and Small rows the circle takes the star's place rather than pushing the sender right, and "Select all N in this list" is in the count's menu instead of a banner that pushed the list down
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Compose window: a third size that fills almost the whole window, on the same button (desktop)

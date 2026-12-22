@@ -548,7 +548,15 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
   display: flex; align-items: center; gap: 4px;
   padding: 6px 10px; border-bottom: 1px solid var(--border);
   background: var(--accent-soft);
+  /* Takes the icon row's place rather than adding a row under it: the list
+     keeps its position when selection starts and ends (the row's measured
+     height is pinned on it in app.js#setSelectMode). One line, always. */
+  box-sizing: border-box; flex-wrap: nowrap; min-width: 0;
 }
+#msg-list-pane.select-mode .list-toolbar { display: none; }
+.select-toolbar .select-count { white-space: nowrap; flex: 0 0 auto; }
+/* When the row is short of room, the folder picker gives way, not the count. */
+.select-toolbar #sel-move-target { flex: 0 1 auto; min-width: 70px; }
 .select-toolbar select { max-width: 130px; }
 /* Same as the message header's: the one button on the strip that cannot be
    undone by pressing it again. */
@@ -710,6 +718,11 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
    is gone otherwise, in every layout including Table. */
 #msg-list-pane:not(.select-mode) .msg-row .cb { display: none; }
 .msg-row .cb { flex: 0 0 20px; width: 20px; }
+/* Table and Small rows: the circle takes the star's place (same 20px, next
+   to it), so the sender and subject don't step right when selection starts.
+   The star is back as soon as selection ends. */
+#msg-list-pane[data-layout="table"].select-mode .msg-row .m-star,
+#msg-list-pane[data-layout="small"].select-mode .msg-row .m-star { display: none; }
 .cb input[type="checkbox"] {
   appearance: none; -webkit-appearance: none; margin: 0; display: block;
   width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box;
@@ -2545,6 +2558,7 @@ label:has(> .set-help) .set-help { margin-left: auto; }
   /* flex-wrap (not overflow-x:auto — that would clip the Layout popover,
      which is position:absolute inside this row) */
   .list-toolbar, .select-toolbar { padding: 4px 8px; flex-wrap: wrap; row-gap: 2px; }
+  .select-toolbar { flex-wrap: nowrap; }
   .list-toolbar .icon-btn, .select-toolbar .icon-btn { width: 30px; height: 30px; font-size: calc(14px * var(--ui-scale)); }
   .select-toolbar select#sel-move-target { max-width: 92px; font-size: calc(12px * var(--ui-scale)); }
   .pager { font-size: calc(11px * var(--ui-scale)); white-space: nowrap; }
