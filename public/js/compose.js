@@ -503,7 +503,12 @@ const Compose = (() => {
     // signature when quoting on reply, and lightly de-emphasize text after
     // it. Per-identity opt-out (defaults on, so existing identities from
     // before this setting existed keep behaving exactly as they already did).
-    const delimiter = id.signatureDelimiter !== false ? '-- <br>' : '';
+    // …unless the signature already opens with one. Every new account's
+    // starting signature does (server/accounts.js#defaultSignature), and so do
+    // signatures pasted in from another client — adding a second gave every
+    // message "--", "--", then the name.
+    const hasOwn = /^\s*(?:<[^>]+>\s*)*--\s*(?:<br\s*\/?>|<\/(?:p|div)>|\n|$)/i.test(body);
+    const delimiter = id.signatureDelimiter !== false && !hasOwn ? '-- <br>' : '';
     // One wrapping div (not bare <br><br> + a sibling .signature div) so
     // applySignatureForIdentity can remove the whole thing — spacing and
     // all — as a single node when switching identities.
