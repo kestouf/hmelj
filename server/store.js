@@ -439,6 +439,9 @@ export const store = {
         // composer flattens it at insertion time rather than a second copy
         // being kept here and drifting from the first.
         html: String(t.html || '').slice(0, 100_000),
+        // Optional: filled into the composer's Subject when that is still
+        // empty. Never over a subject already there (a reply's "Re: …").
+        subject: String(t.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 300),
       }));
     save('templates', clean);
     return clean;

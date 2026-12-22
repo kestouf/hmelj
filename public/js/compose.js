@@ -626,8 +626,51 @@ const Compose = (() => {
    * it: that wrapper is the only thing that knows where what the user is
    * writing ends and the quoted conversation begins.
    */
-  function insertTemplate(t) {
-    if (!t) return;
+  /** Names this composer already knows for addresses — the people on the
+   *  message being answered or forwarded — so {first_name} works on a reply,
+   *  whose To field holds a bare address. Filled by reply()/forward(). */
+  let knownNames = new Map();
+  const learnNames = (msg) => {
+    knownNames = new Map();
+    for (const a of [...(msg?.from || []), ...(msg?.replyTo || []), ...(msg?.to || []), ...(msg?.cc || [])]) {
+      if (a?.address && a.name) knownNames.set(a.address.toLowerCase(), a.name);
+    }
+  };
+
+  /** What a template's {fields} stand for right now (see templateFields.js). */
+  function templateValues() {
+    const r = TemplateFields.firstRecipient(document.getElementById('c-to').value);
+    const email = r.email.includes('@') ? r.email : '';
+    const lc = email.toLowerCase();
+    const name = r.name
+      || knownNames.get(lc)
+      || (state.contacts || []).find((c) => String(c.email || '').toLowerCase() === lc)?.name
+      || '';
+    const { first, last } = TemplateFields.splitName(name);
+    const id = currentIdentity();
+    const acc = (state.accounts || []).find((a) => a.id === id.accountId);
+    const now = new Date();
+    const lang = (window.I18n?.lang?.() || document.documentElement.lang || undefined);
+    return {
+      first_name: first, last_name: last, name, email,
+      date: now.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }),
+      time: now.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }),
+      my_name: id.name || acc?.senderName || '',
+      my_email: id.email || '',
+    };
+  }
+
+  function insertTemplate(tpl) {
+    if (!tpl) return;
+    const values = templateValues();
+    const t = { ...tpl, html: TemplateFields.fill(tpl.html, values, { html: true }) };
+    // The template's subject goes in only where there is none yet — a reply's
+    // "Re: …" is the thread, and replacing it would break that.
+    const subj = document.getElementById('c-subject');
+    if (tpl.subject && !subj.value.trim()) {
+      subj.value = TemplateFields.fill(tpl.subject, values);
+      document.getElementById('compose-title').textContent = subj.value;
+    }
     if (isPlain()) {
       const ta = document.getElementById('c-editor-plain');
       const plain = htmlToText(t.html || '');
@@ -705,6 +748,7 @@ const Compose = (() => {
   }
 
   function open({ to = '', cc = '', subject = '', bodyHtml = '', context = 'new', identityId = null, fromAddress = '' } = {}) {
+    knownNames = new Map();
     const w = el();
     w.hidden = false;
     w.classList.remove('minimized');
@@ -973,6 +1017,7 @@ const Compose = (() => {
       references: [msg.references, msg.messageId].flat().filter(Boolean).join(' '),
       original: originalRef(msg, 'reply'),
     };
+    learnNames(msg);
     // Set after open(), which clears it. Everything the user adds on top of
     // these still counts as theirs and is still learned.
     prefilledRecipients = [to, cc].filter(Boolean);

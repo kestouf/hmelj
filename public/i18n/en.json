@@ -1710,7 +1710,10 @@
     "How do you want to add these images?": "How do you want to add these images?",
     "As attachment": "As attachment",
     "Insert in the text": "Insert in the text",
-    "That is not a valid time": "That is not a valid time"
+    "That is not a valid time": "That is not a valid time",
+    "Subject (optional)": "Subject (optional)",
+    "Fields filled in when a template is inserted, in its subject or text:": "Fields filled in when a template is inserted, in its subject or text:",
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "A field with nothing to fill it (no recipient yet) is left as written, so you can see it."
   },
   "prefixes": [
     [

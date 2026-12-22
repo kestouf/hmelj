@@ -1710,7 +1710,10 @@
     "How do you want to add these images?": "Comment voulez-vous ajouter ces images ?",
     "As attachment": "En pièce jointe",
     "Insert in the text": "Insérer dans le texte",
-    "That is not a valid time": "Ce n'est pas une heure valide"
+    "That is not a valid time": "Ce n'est pas une heure valide",
+    "Subject (optional)": "Objet (facultatif)",
+    "Fields filled in when a template is inserted, in its subject or text:": "Champs remplis à l'insertion d'un modèle, dans son objet ou son texte :",
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Un champ sans valeur (pas encore de destinataire) reste tel quel, pour que vous le voyiez."
   },
   "prefixes": [
     [

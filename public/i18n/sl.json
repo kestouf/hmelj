@@ -1710,7 +1710,10 @@
     "How do you want to add these images?": "Kako želite dodati te slike?",
     "As attachment": "Kot priponko",
     "Insert in the text": "Vstavi v besedilo",
-    "That is not a valid time": "To ni veljaven čas"
+    "That is not a valid time": "To ni veljaven čas",
+    "Subject (optional)": "Zadeva (neobvezno)",
+    "Fields filled in when a template is inserted, in its subject or text:": "Polja, ki se izpolnijo ob vstavljanju predloge, v zadevi ali besedilu:",
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Polje brez vrednosti (še ni prejemnika) ostane, kot je zapisano, da ga opazite."
   },
   "prefixes": [
     [

@@ -2847,15 +2847,17 @@ const Settings = (() => {
           <input class="tpl-name" value="${escAttr(t.name)}" placeholder="${escAttr(I18n.t('Name'))}" style="flex:1" aria-label="${escAttr(I18n.t('Name'))}">
           <button class="btn-sm danger tpl-del">${I18n.t('Remove')}</button>
         </div>
+        <input class="tpl-subject" value="${escAttr(t.subject || '')}" placeholder="${escAttr(I18n.t('Subject (optional)'))}" aria-label="${escAttr(I18n.t('Subject (optional)'))}" style="width:100%;margin:6px 0">
         ${richEditor(`tpl-body-${i}`, t.html || '')}
       </div>`).join('')}
       </div>
       <p><button class="link-btn" id="tpl-add">+ ${I18n.t('Add template')}</button></p>
-      <p class="set-hint">${I18n.t('Insert one while writing from the composer’s ⋯ menu. Templates are yours alone — they are not shared with anyone you share a mailbox with.')}</p>`;
+      <p class="set-hint">${I18n.t('Insert one while writing from the composer’s ⋯ menu. Templates are yours alone — they are not shared with anyone you share a mailbox with.')}</p>
+      <p class="set-hint">${I18n.t('Fields filled in when a template is inserted, in its subject or text:')} ${TemplateFields.FIELDS.map((f) => `<code>{${f}}</code>`).join(' ')}. ${I18n.t('A field with nothing to fill it (no recipient yet) is left as written, so you can see it.')}</p>`;
 
     document.getElementById('tpl-add').addEventListener('click', () => {
       collectTemplates();
-      templates.push({ id: 'new-' + Date.now(), name: '', html: '' });
+      templates.push({ id: 'new-' + Date.now(), name: '', subject: '', html: '' });
       renderTemplates();
       // Straight into the new row's name field: adding one and then having to
       // find it is a step nobody wants.
@@ -2882,6 +2884,7 @@ const Settings = (() => {
       const t = templates.find((x) => x.id === card.dataset.tpl);
       if (!t) continue;
       t.name = card.querySelector('.tpl-name').value;
+      t.subject = card.querySelector('.tpl-subject')?.value ?? t.subject ?? '';
       // The hidden input, not the contenteditable: richEditor's source view
       // swaps which of the two is showing, and the hidden one is the field that
       // is kept in step with whichever it is (see wireSignatureEditors).
