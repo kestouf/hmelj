@@ -1710,7 +1710,10 @@
     "How do you want to add these images?": "How do you want to add these images?",
     "As attachment": "As attachment",
     "Insert in the text": "Insert in the text",
-    "That is not a valid time": "That is not a valid time"
+    "That is not a valid time": "That is not a valid time",
+    "New message from “All accounts”": "New message from “All accounts”",
+    "The account I looked at last": "The account I looked at last",
+    "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to.": "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to."
   },
   "prefixes": [
     [

@@ -1710,7 +1710,10 @@
     "How do you want to add these images?": "Comment voulez-vous ajouter ces images ?",
     "As attachment": "En pièce jointe",
     "Insert in the text": "Insérer dans le texte",
-    "That is not a valid time": "Ce n'est pas une heure valide"
+    "That is not a valid time": "Ce n'est pas une heure valide",
+    "New message from “All accounts”": "Nouveau message depuis « Toutes les boîtes »",
+    "The account I looked at last": "Le dernier compte consulté",
+    "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to.": "Le compte d'où part un nouveau message écrit depuis la vue unifiée. Dans la vue d'un compte, le nouveau message part toujours de ce compte, et une réponse part toujours du compte qui a reçu le mail."
   },
   "prefixes": [
     [

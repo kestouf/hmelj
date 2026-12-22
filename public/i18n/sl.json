@@ -1710,7 +1710,10 @@
     "How do you want to add these images?": "Kako želite dodati te slike?",
     "As attachment": "Kot priponko",
     "Insert in the text": "Vstavi v besedilo",
-    "That is not a valid time": "To ni veljaven čas"
+    "That is not a valid time": "To ni veljaven čas",
+    "New message from “All accounts”": "Novo sporočilo iz »Vsi računi«",
+    "The account I looked at last": "Račun, ki sem ga nazadnje gledal",
+    "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to.": "Račun, iz katerega se pošlje novo sporočilo, ko ga pišete v združenem pogledu. V pogledu posameznega računa je novo sporočilo vedno iz tega računa, odgovor pa vedno odide iz računa, na katerega je prišlo sporočilo."
   },
   "prefixes": [
     [

@@ -500,6 +500,7 @@ const Settings = (() => {
   function renderCompose() {
     body().innerHTML = `<div class="set-grid">
       ${field('Default format', sel('s-format', [['html', 'HTML (rich text)'], ['plain', 'Plain text']], draft.composeFormat))}
+      ${(state.accounts || []).length > 1 ? field('New message from “All accounts”', sel('s-defacct', [['', 'The account I looked at last'], ...(state.accounts || []).filter((a) => !a.disabled).map((a) => [escAttr(a.id), `${esc(a.label)} &lt;${esc(a.email)}&gt;`])], draft.defaultComposeAccount || ''), 'The account a new message is sent from when you write it from the unified view. Inside an account\'s own view the new message is always from that account, and a reply always goes out from the account the mail came to.') : ''}
       ${field('Default font', composeFontSel('s-compose-font', draft.composeFont), 'Used for what you write in new messages, replies and forwards — not for the quoted original. Rich text only. The toolbar\'s font button still overrides it per message.')}
       ${field('Quoted message on reply', sel('s-quote', [['below', 'Below my reply'], ['above', 'Above my reply'], ['none', 'Do not quote']], draft.replyQuotePosition))}
       ${field('Autosave drafts every (seconds)', num('s-autosave', draft.autosaveDraftSeconds, 0, 600), '0 disables autosave.')}
@@ -5624,7 +5625,7 @@ const Settings = (() => {
         });
         break;
       case 'compose':
-        Object.assign(draft, { undoSendSeconds: +g('s-undosend').value, attachmentReminder: g('s-attachwarn').checked, subjectReminder: g('s-subjectwarn').checked, replyAllNudge: g('s-replyall').checked, composeFormat: g('s-format').value, composeFont: g('s-compose-font').value, replyQuotePosition: g('s-quote').value, autosaveDraftSeconds: +g('s-autosave').value, requestReadReceipt: g('s-receipt').checked, spellcheck: g('s-spellcheck').checked });
+        Object.assign(draft, { undoSendSeconds: +g('s-undosend').value, attachmentReminder: g('s-attachwarn').checked, subjectReminder: g('s-subjectwarn').checked, replyAllNudge: g('s-replyall').checked, composeFormat: g('s-format').value, ...(g('s-defacct') ? { defaultComposeAccount: g('s-defacct').value } : {}), composeFont: g('s-compose-font').value, replyQuotePosition: g('s-quote').value, autosaveDraftSeconds: +g('s-autosave').value, requestReadReceipt: g('s-receipt').checked, spellcheck: g('s-spellcheck').checked });
         break;
       case 'identities': collectIdentities(); break;
       case 'filters': collectFilters(); break;

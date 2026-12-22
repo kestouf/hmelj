@@ -9,6 +9,8 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
+### Settings › Compose: choose the account a new message starts from in the unified view ("All accounts") — until now it was whichever account had been looked at last. Inside an account's view, and for replies, nothing changes
+
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
 ### Compose window: a third size that fills almost the whole window, on the same button (desktop)
