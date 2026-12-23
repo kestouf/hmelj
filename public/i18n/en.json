@@ -1752,7 +1752,12 @@
     "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "This AI service is not on the list of allowed clients (Settings › Administration › AI access).",
     "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.",
     "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.",
-    "Could not save the AI access settings": "Could not save the AI access settings"
+    "Could not save the AI access settings": "Could not save the AI access settings",
+    "Prepare reply drafts": "Prepare reply drafts",
+    "Organise: move, archive, mark, star, put in the Trash (recoverable)": "Organise: move, archive, mark, star, put in the Trash (recoverable)",
+    "Send a draft it prepared, after you confirm it in the AI service": "Send a draft it prepared, after you confirm it in the AI service",
+    "Save this access": "Save this access",
+    "sent by AI": "sent by AI"
   },
   "prefixes": [
     [

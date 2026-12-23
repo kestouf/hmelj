@@ -1752,7 +1752,12 @@
     "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Ta storitev UI ni na seznamu dovoljenih odjemalcev (Nastavitve › Skrbništvo › Dostop za UI).",
     "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Za obratnim posrednikom nastavite TRUST_PROXY=1 (nikoli »true«, s katerim klicatelj izbere svoj naslov), sicer je vsak klicatelj videti kot posrednik. Dnevnik spodaj kaže naslov vsakega klica.",
     "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Dodajte ga kot povezovalnik po meri v storitvi UI (v Claudu: stran Vtičniki › Dodaj › Dodaj povezovalnik po meri). Nato vas pošlje sem v odobritev.",
-    "Could not save the AI access settings": "Nastavitev dostopa UI ni bilo mogoče shraniti"
+    "Could not save the AI access settings": "Nastavitev dostopa UI ni bilo mogoče shraniti",
+    "Prepare reply drafts": "Pripravljanje osnutkov odgovorov",
+    "Organise: move, archive, mark, star, put in the Trash (recoverable)": "Urejanje: premikanje, arhiviranje, označevanje, zvezdica, v Koš (obnovljivo)",
+    "Send a draft it prepared, after you confirm it in the AI service": "Pošiljanje pripravljenega osnutka, ko ga potrdite v storitvi UI",
+    "Save this access": "Shrani ta dostop",
+    "sent by AI": "poslal UI"
   },
   "prefixes": [
     [

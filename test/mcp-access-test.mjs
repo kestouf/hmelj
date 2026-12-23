@@ -107,12 +107,16 @@ try {
   const pageHtml = await r.text();
   ok(r.status === 200 && new RegExp(`value="${pro.id}" checked`).test(pageHtml) && new RegExp(`value="${perso.id}" >`).test(pageHtml),
     'the consent page offers each mailbox as a box to tick, the default one ticked');
-  ok(/will not be able to|ne pourra pas/.test(pageHtml), 'and says what the assistant cannot do');
+  ok(/<strong>Never<\/strong>|<strong>Jamais<\/strong>/.test(pageHtml), 'and says what the assistant can never do');
+  ok(/name="perm" value="drafts" checked/.test(pageHtml) && /name="perm" value="organize">/.test(pageHtml) && /name="perm" value="send">/.test(pageHtml), 'drafts are ticked by default, organising and sending are not');
+  ok(/form-action 'self' https:\/\/claude\.ai/.test(r.headers.get('content-security-policy') || ''), 'the page lets its form redirect back to the AI service (Chrome checks form-action on the redirect)');
   const reqId = /name="request" value="([^"]+)"/.exec(pageHtml)?.[1];
   r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `request=${reqId}&decision=allow&acc=${pro.id}` });
   ok(r.status === 400, 'the approval cannot be posted without the session');
   r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId}&decision=allow&acc=${pro.id}` });
   const loc = new URL(r.headers.get('location') || 'http://x/');
+  { const again = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId}&decision=allow&acc=${pro.id}` });
+    ok(again.status === 302 && again.headers.get('location') === r.headers.get('location'), 'a second click on Allow gets the same answer, not "expired"'); }
   const code = loc.searchParams.get('code');
   ok(r.status === 302 && loc.origin === 'https://claude.ai' && code && loc.searchParams.get('state') === 'xyz', 'approved: the code goes back to claude.ai with the state');
 
@@ -125,7 +129,7 @@ try {
   // fresh code, correct verifier
   r = await fetch(authUrl, { redirect: 'manual', headers: { cookie: call.cookie() } });
   const reqId2 = /name="request" value="([^"]+)"/.exec(await r.text())?.[1];
-  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId2}&decision=allow&acc=${pro.id}` });
+  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId2}&decision=allow&acc=${pro.id}&perm=drafts` });
   const code2 = new URL(r.headers.get('location')).searchParams.get('code');
   r = await tok({ grant_type: 'authorization_code', code: code2, redirect_uri: REDIRECT, client_id: reg.client_id, code_verifier: verifier });
   const tokens = await r.json();
@@ -151,7 +155,7 @@ try {
   ok(r.status === 202, 'a notification gets 202');
   m = await mcp('tools/list', {});
   const names = (m.json?.result?.tools || []).map((t) => t.name).sort();
-  ok(JSON.stringify(names) === JSON.stringify(['create_reply_draft', 'get_message', 'list_drafts', 'list_messages']), 'exactly four tools', names.join(','));
+  ok(JSON.stringify(names) === JSON.stringify(['create_reply_draft', 'get_message', 'list_drafts', 'list_folders', 'list_messages']), 'by default: reading, listing folders, drafts — five tools', names.join(','));
   ok(!names.some((n) => /send|delete|move|flag|mark|trash|setting|filter|account|calendar|contact/i.test(n)), 'none of them sends, deletes, moves, marks or touches settings');
   const accEnum = m.json.result.tools[0].inputSchema.properties.account.enum || [];
   ok(accEnum.length === 1 && accEnum[0] === USER, 'the account choice lists only the exposed mailbox');
@@ -200,12 +204,59 @@ try {
   await call('PUT', `/api/admin/mcp/grants/${gid}`, { accountIds: [pro.id] });
 
   console.log('\nread-only mode');
-  await call('PUT', '/api/admin/mcp', { allowDrafts: false });
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { perms: { drafts: false } });
   m = await mcp('tools/list', {});
   ok(!(m.json.result.tools || []).some((t) => t.name === 'create_reply_draft'), 'with drafts switched off the draft tool is not listed');
   m = await mcp('tools/call', { name: 'create_reply_draft', arguments: { uid: devis.uid, body: 'x' } });
   ok(m.json?.error, 'and cannot be called');
-  await call('PUT', '/api/admin/mcp', { allowDrafts: true });
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { perms: { drafts: true } });
+
+  console.log('\norganising (only when ticked for the access)');
+  m = await mcp('tools/call', { name: 'trash_messages', arguments: { uids: [devis.uid] } });
+  ok(m.json?.error, 'without the permission, trash_messages cannot be called');
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { perms: { drafts: true, organize: true } });
+  m = await mcp('tools/list', {});
+  const onames = (m.json?.result?.tools || []).map((t) => t.name);
+  ok(['move_messages', 'archive_messages', 'mark_messages', 'trash_messages', 'list_folders'].every((n) => onames.includes(n)) && !onames.includes('send_draft'), 'with "organise" ticked the tidying tools appear, still no sending', onames.join(','));
+  m = await mcp('tools/call', { name: 'list_folders', arguments: {} });
+  const fl = m.json?.result?.structuredContent?.folders || [];
+  ok(fl.some((f) => f.role === 'trash') && fl.some((f) => f.role === 'inbox'), 'list_folders names the special folders', JSON.stringify(fl).slice(0, 200));
+  m = await mcp('tools/call', { name: 'mark_messages', arguments: { uids: [devis.uid], read: true, starred: true } });
+  await sleep(300);
+  { const f = await flagsOf(imap.port, 'INBOX', 'Devis écran'); ok(f.flags.includes('\\Seen') && f.flags.includes('\\Flagged'), 'mark_messages marks read and starred', JSON.stringify(m.json).slice(0, 200) + JSON.stringify(f.flags)); }
+  m = await mcp('tools/call', { name: 'mark_messages', arguments: { uids: [devis.uid], read: false, starred: false } });
+  m = await mcp('tools/call', { name: 'move_messages', arguments: { uids: [devis.uid], to_folder: 'Nowhere' } });
+  ok(m.json?.result?.isError && /No folder/.test(JSON.stringify(m.json)), 'moving to a folder that does not exist is refused');
+  const spam = listed.find((x) => x.subject !== 'Devis écran' && x.subject !== 'Nouveau RIB');
+  m = await mcp('tools/call', { name: 'trash_messages', arguments: { uids: [spam.uid] } });
+  ok(m.json?.result?.structuredContent?.recoverable === true, 'trash_messages moves to the Trash', JSON.stringify(m.json).slice(0, 200));
+  ok((await subjectsIn(imap.port, 'Trash')).includes(spam.subject), 'it is in the Trash on the server, not deleted');
+  m = await mcp('tools/call', { name: 'trash_messages', arguments: { folder: 'Trash', uids: [1] } });
+  ok(m.json?.result?.isError && /already in the Trash/.test(JSON.stringify(m.json)), 'nothing in the Trash can be "trashed" again (no permanent delete)');
+
+  console.log('\nsending a prepared draft (only when ticked, only that draft, only as named)');
+  m = await mcp('tools/call', { name: 'send_draft', arguments: { draft_uid: d.draft_uid, expect_to: 'jean@client.test', expect_subject: 'Re: Devis écran' } });
+  ok(m.json?.error, 'without the permission, send_draft cannot be called');
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { perms: { organize: true, send: true } });
+  m = await mcp('tools/list', {});
+  ok((m.json?.result?.tools || []).some((t) => t.name === 'send_draft' && t.annotations?.destructiveHint === true), 'with "send" ticked send_draft appears, marked as needing care');
+  ok((m.json?.result?.tools || []).some((t) => t.name === 'create_reply_draft'), 'sending implies drafting');
+  const sent0 = smtp.sent.length;
+  m = await mcp('tools/call', { name: 'send_draft', arguments: { draft_uid: d.draft_uid, expect_to: 'x@evil.test', expect_subject: 'Re: Devis écran' } });
+  ok(m.json?.result?.isError && smtp.sent.length === sent0, 'recipients that do not match the draft: refused, nothing sent');
+  m = await mcp('tools/call', { name: 'send_draft', arguments: { draft_uid: d.draft_uid, expect_to: 'jean@client.test', expect_subject: 'Autre chose' } });
+  ok(m.json?.result?.isError && smtp.sent.length === sent0, 'a subject that does not match: refused');
+  m = await mcp('tools/call', { name: 'send_draft', arguments: { draft_uid: 99999, expect_to: 'jean@client.test', expect_subject: 'Re: Devis écran' } });
+  ok(m.json?.result?.isError && /prepared through this connector/.test(JSON.stringify(m.json)), 'a draft it did not prepare: refused');
+  m = await mcp('tools/call', { name: 'send_draft', arguments: { draft_uid: d.draft_uid, expect_to: 'Jean <jean@client.test>', expect_subject: 're: devis écran' } });
+  ok(m.json?.result?.structuredContent?.sent === true, 'named correctly, the draft is sent', JSON.stringify(m.json).slice(0, 300));
+  await sleep(500);
+  ok(smtp.sent.length === sent0 + 1 && /jean@client\.test/.test(JSON.stringify(smtp.sent.at(-1)?.to || smtp.sent.at(-1))), 'one message reached SMTP, to the sender of the conversation');
+  ok(!(await subjectsIn(imap.port, 'Drafts')).includes('Re: Devis écran'), 'and the draft is gone from Drafts');
+  m = await mcp('tools/call', { name: 'send_draft', arguments: { draft_uid: d.draft_uid, expect_to: 'jean@client.test', expect_subject: 'Re: Devis écran' } });
+  ok(m.json?.result?.isError && smtp.sent.length === sent0 + 1, 'it cannot be sent twice');
+  ok((await call('GET', '/api/admin/mcp/log')).some((x) => x.kind === 'sent'), 'the send is in the log');
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { perms: { drafts: true } });
 
   console.log('\nwhich AI services may register');
   const regWith = (uri) => fetch(base + '/mcp-oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'X', redirect_uris: [uri] }) });

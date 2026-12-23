@@ -1752,7 +1752,12 @@
     "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Ce service d'IA n'est pas dans la liste des clients autorisés (Paramètres › Administration › Accès IA).",
     "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Derrière un proxy inverse, réglez TRUST_PROXY=1 (jamais « true », qui laisse l'appelant choisir son adresse), sinon chaque appel semble venir du proxy. Le journal ci-dessous montre l'adresse d'où vient chaque appel.",
     "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Ajoutez-la comme connecteur personnalisé dans le service d'IA (dans Claude : page Plug-ins › Ajouter › Ajouter un connecteur personnalisé). Il vous renvoie ensuite ici pour autoriser.",
-    "Could not save the AI access settings": "Impossible d'enregistrer les réglages de l'accès IA"
+    "Could not save the AI access settings": "Impossible d'enregistrer les réglages de l'accès IA",
+    "Prepare reply drafts": "Préparer des brouillons de réponse",
+    "Organise: move, archive, mark, star, put in the Trash (recoverable)": "Ranger : déplacer, archiver, marquer, étoiler, mettre à la Corbeille (récupérable)",
+    "Send a draft it prepared, after you confirm it in the AI service": "Envoyer un brouillon qu'il a préparé, après votre confirmation dans le service d'IA",
+    "Save this access": "Enregistrer cet accès",
+    "sent by AI": "envoyé par l'IA"
   },
   "prefixes": [
     [

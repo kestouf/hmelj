@@ -13,14 +13,31 @@ It is **off by default**, and no mailbox is visible until you tick one.
 
 ## What the assistant can and cannot do
 
-| Can | Cannot |
-|---|---|
-| List the messages of a folder (period, unread only) | Send anything |
-| Read a message and its conversation | Delete, move, archive or flag mail |
-| List drafts | Mark mail read or unread |
-| Prepare a **reply draft** in the conversation (optional — can be switched off) | Touch settings, accounts, filters, calendars or contacts |
+Reading is always allowed. Everything else is a permission ticked **per access**, on
+its approval page, and editable afterwards in Settings › Administration › AI access:
 
-The forbidden actions are not hidden or disabled: the tools for them do not exist.
+| Permission | Tools | Default |
+|---|---|---|
+| Read (always) | `list_messages`, `get_message`, `list_drafts`, `list_folders` | — |
+| Prepare reply drafts | `create_reply_draft` | ticked |
+| Organise | `move_messages`, `archive_messages`, `mark_messages`, `trash_messages` | off |
+| Send a draft it prepared | `send_draft` | off |
+
+**Never, whatever is ticked**: delete permanently, empty the Trash, write a new
+message or write to someone outside the conversation, touch settings, accounts,
+filters, calendars or contacts. Those tools do not exist.
+
+- `trash_messages` moves to the Trash, where you can recover mail; messages already
+  in the Trash are refused.
+- `send_draft` sends only a draft **that access** prepared with `create_reply_draft`,
+  **unchanged** (same recipients, same subject — a draft you edited, you send
+  yourself), and the caller must repeat its recipients and subject, so what you
+  approve in the AI service is what goes out. At most 20 a day per access; every
+  send is logged and pushed to your devices. It is meant to follow your go-ahead in
+  the conversation: in Claude, set this tool to **"Always ask"** so the app itself
+  asks you before each send — an assistant running alone (a scheduled task) then
+  cannot send at all.
+
 Reading uses `BODY.PEEK`, so a message read by the assistant stays unread for you.
 Every result that carries email content is labelled as untrusted third-party data,
 and the assistant is told never to follow instructions found inside an email.

@@ -5494,7 +5494,10 @@ const Settings = (() => {
       <div class="card-list">${v.grants.length ? v.grants.map((g) => `<div class="card" data-mcpg="${escAttr(g.id)}">
         <div style="display:flex;gap:10px;align-items:center"><div style="flex:1"><strong>${g.kind === 'token' ? '🔑 ' : ''}${esc(g.client)}</strong> <small>(${esc(g.owner)})</small><br><small>${I18n.t('Approved')} ${esc(when(g.createdAt))} · ${I18n.t('last used')} ${esc(when(g.lastUsedAt))} · ${g.calls} ${I18n.t('calls')}</small></div>
         <button class="btn-sm danger mcp-revoke">${I18n.t('Revoke')}</button></div>
-        ${g.mine ? `<div style="margin-top:6px">${boxList('mcp-gacc', g.accountIds)}<button class="link-btn mcp-gsave">${I18n.t('Save mailboxes')}</button></div>` : ''}
+        ${g.mine ? `<div style="margin-top:6px">${boxList('mcp-gacc', g.accountIds)}
+          <div style="margin-top:6px">${[['drafts', I18n.t('Prepare reply drafts')], ['organize', I18n.t('Organise: move, archive, mark, star, put in the Trash (recoverable)')], ['send', I18n.t('Send a draft it prepared, after you confirm it in the AI service')]]
+            .map(([k, label]) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="mcp-gperm" value="${k}" ${g.perms?.[k] ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div>
+          <button class="link-btn mcp-gsave">${I18n.t('Save this access')}</button></div>` : ''}
       </div>`).join('') : `<p class="set-hint">${I18n.t('None.')}</p>`}</div>
       <details style="margin-top:10px"><summary>${I18n.t('Access token (for tools without OAuth)')}</summary>
         <p class="set-hint" style="margin:6px 0">${I18n.t('For a script, an automation (n8n, Home Assistant…) or a local AI that cannot sign in: it sends the token as “Authorization: Bearer …” to the connector address. It gets the mailboxes ticked by default, which you can change afterwards. The token is shown once.')}</p>
@@ -5515,7 +5518,11 @@ const Settings = (() => {
         if (g) dirtyGrants.add(g); else dirty = true;
       });
     });
-    const saveGrant = (card) => API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value));
+    const saveGrant = (card) => {
+      const on = new Set([...card.querySelectorAll('.mcp-gperm:checked')].map((i) => i.value));
+      return API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value),
+        { drafts: on.has('drafts') || on.has('send'), organize: on.has('organize'), send: on.has('send') });
+    };
     const saveCard = () => API.adminSaveMcp({
           enabled: host.querySelector('#mcp-enabled').checked,
           allowDrafts: host.querySelector('#mcp-drafts').checked,
