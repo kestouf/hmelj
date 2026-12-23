@@ -595,6 +595,14 @@ const API = {
   adminSaveAI: (body) => API.put('/api/admin/ai', body),
   adminTestAI: () => API.post('/api/admin/ai/test', {}),
   adminSaveOAuth: (provider, body) => API.put('/api/admin/oauth/' + encodeURIComponent(provider), body),
+  adminMcp: () => API.get('/api/admin/mcp'),
+  adminSaveMcp: (body) => API.put('/api/admin/mcp', body),
+  adminRevokeMcp: (id) => API.del('/api/admin/mcp/grants/' + encodeURIComponent(id)),
+  adminMcpLog: () => API.get('/api/admin/mcp/log?limit=50'),
+  adminSetMcpGrant: (id, accountIds, perms) => API.put('/api/admin/mcp/grants/' + encodeURIComponent(id), { accountIds, perms }),
+  adminSaveMcpKey: (body) => (body.id ? API.put('/api/admin/mcp/keys/' + encodeURIComponent(body.id), body) : API.post('/api/admin/mcp/keys', body)),
+  adminDeleteMcpKey: (id) => API.del('/api/admin/mcp/keys/' + encodeURIComponent(id)),
+  adminCreateMcpToken: (label) => API.post('/api/admin/mcp/tokens', { label }),
 
   presets: () => API.get('/api/presets'),
   // ALLOWED_MAIL_HOSTS (server/mailHosts.js): {hosts: [...] | null}.

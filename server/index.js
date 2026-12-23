@@ -93,6 +93,7 @@ import { groupByKey, mergeGroupResults } from './unifiedMerge.js';
 import { log } from './log.js';
 import * as pushI18n from './pushI18n.js';
 import * as draftLinks from './draftLinks.js';
+import * as mcpAccess from './mcpAccess.js';
 
 const reqLog = log.scope('http');
 const htmlLog = log.scope('html');
@@ -624,6 +625,42 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// AI access over MCP (server/mcpAccess.js): its own OAuth and its own /mcp
+// endpoint, outside /api and its session cookie on purpose.
+app.use(mcpAccess.router());
+mcpAccess.setDeps({
+  saveDraft,
+  threadScopeFolders,
+  // The same bookkeeping /api/drafts does, so a draft the assistant prepared
+  // shows as "reply unfinished" on the original, and reopening it keeps the
+  // conversation's In-Reply-To/References.
+  linkDraft: (payload, acc, uid) => forgetDraftLink((table) => draftLinks.link(table, {
+    original: payload.original, draftUid: uid, draftFolder: acc.draftsFolder, draftAccountId: acc.id,
+    previousUid: null, subject: payload.subject, inReplyTo: payload.inReplyTo, references: payload.references,
+  })),
+  // Organising and sending go through the same paths the app's own buttons
+  // use, so the cache, the unread counts and other open tabs follow.
+  moveMessages: async (folder, uids, target) => {
+    const r = await moveAndMirror(folder, uids, target);
+    events.broadcastForAccount(currentUser().userKey, currentUserAccountId());
+    return r;
+  },
+  setFlags: async (folder, uids, flags) => {
+    const r = await setFlagsAndMirror(folder, uids, flags);
+    events.broadcastForAccount(currentUser().userKey, currentUserAccountId());
+    return r;
+  },
+  sendDraft: sendPreparedDraft,
+  fileReport: async (raw) => {
+    const r = await imap.appendMessage('INBOX', raw, []);
+    events.broadcastForAccount(currentUser().userKey, currentUserAccountId());
+    return r;
+  },
+  notify: (user, { title, body }) => push.sendPushToUser(userKey(user.username), {
+    title, body, icon: '/icons/icon-192.png', tag: `hmelj-ai-sent-${Date.now()}`, data: {},
+  }).catch(() => {}),
+});
+
 // Everything below /api requires a valid session.
 app.use('/api', requireAuth);
 
@@ -633,6 +670,29 @@ function requireAdmin(req, res, next) {
   next();
 }
 app.get('/api/admin/users', requireAdmin, (req, res) => res.json(listUsers()));
+app.get('/api/admin/mcp', requireAdmin, (req, res) => res.json(mcpAccess.adminView(currentUser().userId)));
+app.put('/api/admin/mcp', requireAdmin, wrap(async (req, res) => {
+  try { res.json(mcpAccess.adminSave(currentUser().userId, req.body || {})); }
+  catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+}));
+app.delete('/api/admin/mcp/grants/:id', requireAdmin, (req, res) => res.json({ ok: mcpAccess.adminRevoke(req.params.id) }));
+app.put('/api/admin/mcp/grants/:id', requireAdmin, (req, res) => {
+  const okk = mcpAccess.adminSetGrantAccounts(currentUser().userId, req.params.id, req.body?.accountIds, req.body?.perms);
+  if (!okk) return res.status(404).json({ error: 'Not found' });
+  res.json({ ok: true });
+});
+const saveMcpKey = wrap(async (req, res) => {
+  try { res.json(mcpAccess.adminSaveKey(currentUser().userId, { ...(req.body || {}), id: req.params.id })); }
+  catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+app.post('/api/admin/mcp/keys', requireAdmin, saveMcpKey);
+app.put('/api/admin/mcp/keys/:id', requireAdmin, saveMcpKey);
+app.delete('/api/admin/mcp/keys/:id', requireAdmin, (req, res) => {
+  if (!mcpAccess.adminDeleteKey(currentUser().userId, req.params.id)) return res.status(404).json({ error: 'Not found' });
+  res.json({ ok: true });
+});
+app.post('/api/admin/mcp/tokens', requireAdmin, (req, res) => res.json(mcpAccess.adminCreateToken(currentUser().userId, req.body?.label, req.body?.accountIds)));
+app.get('/api/admin/mcp/log', requireAdmin, (req, res) => res.json(mcpAccess.adminLog(Math.min(500, +req.query.limit || 100))));
 app.patch('/api/admin/users/:id', requireAdmin, wrap(async (req, res) => {
   try {
     res.json(setUserDisabled(req.params.id, !!req.body?.disabled, currentUser().userId));
@@ -4525,6 +4585,13 @@ app.get('/api/message/:folder/:uid/cid/:cid', wrap(async (req, res) => {
 app.post('/api/messages/:folder/flags', wrap(async (req, res) => {
   const folder = decodeURIComponent(req.params.folder);
   const { uids, add = [], remove = [] } = req.body;
+  const result = await setFlagsAndMirror(folder, uids, { add, remove });
+  events.broadcastForAccount(currentUser().userKey, currentUserAccountId()); // tells this user's (and every shared-account grantee's) other open tabs/devices to reconcile now, instead of waiting on their own next poll
+  res.json(result);
+}));
+/** Flag change, mirrored into the cache — shared by the route above and the
+ *  AI access (server/mcpAccess.js). */
+async function setFlagsAndMirror(folder, uids, { add = [], remove = [] }) {
   const result = await imap.setFlags(folder, uids, { add, remove });
   if (config.cacheEnabled) {
     const uKey = currentUser().userKey, acctId = currentUser().accountId;
@@ -4544,9 +4611,8 @@ app.post('/api/messages/:folder/flags', wrap(async (req, res) => {
     const fixed = cache.reconcileFolderCounts(uKey, acctId, folder);
     if (fixed) log.debug(`Unread counter for ${folder} disagreed with the cached rows (${fixed.from} → ${fixed.to}) — corrected`);
   }
-  events.broadcastForAccount(currentUser().userKey, currentUserAccountId()); // tells this user's (and every shared-account grantee's) other open tabs/devices to reconcile now, instead of waiting on their own next poll
-  res.json(result);
-}));
+  return result;
+}
 /**
  * One folder move, mirrored into the cache. Shared by the plain /move route and
  * the Junk/Archive filing below, which is several moves in a row and must not
@@ -5493,6 +5559,34 @@ app.post('/api/send', wrap(async (req, res) => {
     }).catch(() => {});
   }
 }));
+
+/**
+ * Sends a draft the AI access prepared (server/mcpAccess.js#send_draft, which
+ * has already checked it is that draft, unchanged, and that the owner named
+ * its recipients). The same steps as /api/send's immediate path, awaited —
+ * the assistant is told whether it went — and without the undo delay: the
+ * go-ahead was given in the AI service, there is no window here to undo from.
+ */
+async function sendPreparedDraft(payload, acc, draftUid) {
+  assertComposePayload(payload);
+  const { acc: sendAcc, ownerUser, identity } = resolveIdentityAndAccount(payload);
+  if (sendAcc.id !== acc.id) throw new Error('This draft belongs to another mailbox');
+  const from = String(effectiveFrom(identity, acc, payload.fromAddress) || '');
+  const domain = from.includes('@') ? from.split('@').pop().replace(/[^A-Za-z0-9.-]/g, '') : '';
+  payload.messageId = `<${crypto.randomUUID()}@${domain || 'hmelj.local'}>`;
+  const originalTarget = resolveOriginalTarget(payload.original);
+  await sendMail(payload);
+  try { learnRecipients(payload); } catch { /* contacts are a nicety */ }
+  if (originalTarget) await markOriginal(originalTarget).catch(() => {});
+  forgetDraftLink((table) => {
+    draftLinks.unlinkOriginal(table, payload.original);
+    draftLinks.unlinkDraft(table, acc.id, draftUid);
+  });
+  await runAsAccount(ownerUser, acc.id, () => imap.hardDelete(acc.draftsFolder, [draftUid])).catch(() => {});
+  noteDraftRemoved(userKey(ownerUser.username), acc);
+  events.broadcastForAccount(userKey(ownerUser.username), acc.id);
+  return { messageId: payload.messageId };
+}
 
 // Before anything can be delivered: make sure no device is registered for push
 // under two different logins (see push.js#reconcileSubscriptionOwners). Such a
