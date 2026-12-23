@@ -1420,6 +1420,9 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
    A neutral system stack is the honest stand-in for "no font-family", which is
    what the default (system-ui) actually sends. Choosing a real font in the
    toolbar sets an inline style that wins over this. */
+/* Quoted text whose own colour would be unreadable on the theme (compose.js
+   markUnreadableText). Display only — the mark is stripped before sending. */
+.compose-editor [data-hmelj-fg] { color: var(--text) !important; }
 .compose-editor {
   min-height: 200px; padding: 10px 2px; outline: none; overflow-y: auto;
   font-weight: 400; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
