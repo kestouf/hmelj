@@ -1710,7 +1710,65 @@
     "How do you want to add these images?": "Wie möchtest du diese Bilder hinzufügen?",
     "As attachment": "Als Anhang",
     "Insert in the text": "In den Text einfügen",
-    "That is not a valid time": "Das ist keine gültige Uhrzeit"
+    "That is not a valid time": "Das ist keine gültige Uhrzeit",
+    "Nothing to correct yet": "Noch nichts zu korrigieren",
+    "No mistakes found": "Keine Fehler gefunden",
+    "{n} corrections suggested": "{n} Korrekturen vorgeschlagen",
+    "Only the text you wrote was sent — not the quoted message or your signature.": "Gesendet wurde nur Ihr eigener Text – nicht die zitierte Nachricht und nicht Ihre Signatur.",
+    "Apply": "Übernehmen",
+    "The message changed meanwhile — correct it again": "Die Nachricht hat sich inzwischen geändert – bitte erneut korrigieren",
+    "Some text changed meanwhile and was left as it was": "Ein Teil des Textes hat sich inzwischen geändert und wurde nicht angetastet",
+    "AI: correct, rephrase, shorten, translate": "KI: korrigieren, umformulieren, kürzen, übersetzen",
+    "✨ AI ▾": "✨ KI ▾",
+    "✓ Correct spelling and grammar": "✓ Rechtschreibung und Grammatik korrigieren",
+    "↻ Rephrase": "↻ Umformulieren",
+    "👔 Make it more professional": "👔 Professioneller formulieren",
+    "✂ Make it shorter": "✂ Kürzen",
+    "🌐 Translate into English": "🌐 Ins Englische übersetzen",
+    "🌐 Translate into French": "🌐 Ins Französische übersetzen",
+    "🌐 Translate into German": "🌐 Ins Deutsche übersetzen",
+    "🌐 Translate into Slovenian": "🌐 Ins Slowenische übersetzen",
+    "🌐 Translate into another language…": "🌐 In eine andere Sprache übersetzen…",
+    "Translate into which language?": "In welche Sprache übersetzen?",
+    "e.g. Spanish, Italian, Portuguese": "z. B. Spanisch, Italienisch, Portugiesisch",
+    "Nothing to rewrite yet": "Noch nichts umzuschreiben",
+    "Rephrased": "Umformuliert",
+    "More professional": "Professioneller",
+    "Shorter": "Kürzer",
+    "Translation": "Übersetzung",
+    "Replaces the text you wrote. Its formatting (bold, links, colours) is not kept; the quoted message and your signature stay as they are.": "Ersetzt Ihren Text. Seine Formatierung (fett, Links, Farben) geht verloren; die zitierte Nachricht und Ihre Signatur bleiben unverändert.",
+    "Replace": "Ersetzen",
+    "The message changed meanwhile — try again": "Die Nachricht hat sich inzwischen geändert – bitte erneut versuchen",
+    "Summarise with AI": "Mit KI zusammenfassen",
+    "This message has no text to summarise": "Diese Nachricht enthält keinen Text zum Zusammenfassen",
+    "Summary": "Zusammenfassung",
+    "Written by AI from this message — check anything important in the message itself.": "Von KI aus dieser Nachricht erstellt – Wichtiges bitte in der Nachricht selbst prüfen.",
+    "AI tools": "KI-Werkzeuge",
+    "The ✨ menu when writing (correct, rephrase, shorten, translate) and ✨ Summarise on a message. Text is sent only when you press one of them, to the service this server is set up with: {service}.": "Das ✨-Menü beim Schreiben (korrigieren, umformulieren, kürzen, übersetzen) und ✨ Zusammenfassen bei einer Nachricht. Text wird nur gesendet, wenn Sie eine davon drücken, und zwar an den auf diesem Server eingerichteten Dienst: {service}.",
+    "Text replaced": "Text ersetzt",
+    "AI is not configured on this server": "KI ist auf diesem Server nicht eingerichtet",
+    "Too many AI requests — try again later": "Zu viele KI-Anfragen – bitte später erneut versuchen",
+    "This message is too long to correct in one go": "Diese Nachricht ist zu lang, um sie in einem Durchgang zu korrigieren",
+    "This message is too long to rewrite in one go": "Diese Nachricht ist zu lang, um sie in einem Durchgang umzuschreiben",
+    "The AI service took too long to answer": "Der KI-Dienst hat zu lange nicht geantwortet",
+    "The AI answer could not be used — try again": "Die Antwort der KI war nicht verwendbar – bitte erneut versuchen",
+    "The AI answer was empty — try again": "Die Antwort der KI war leer – bitte erneut versuchen",
+    "Unknown rewrite mode": "Unbekannte Umschreibart",
+    "Which language should it be translated into?": "In welche Sprache soll übersetzt werden?",
+    "The ✨ menu in the composer (correct, rephrase, more professional, shorter, translate) and ✨ Summarise on a message. Off until an endpoint is set here. Text is sent only when a user presses one of the buttons — only what they wrote, never the quoted message or their signature — and each user can turn the tools off for themselves.": "Das ✨-Menü im Editor (korrigieren, umformulieren, professioneller, kürzen, übersetzen) und ✨ Zusammenfassen bei einer Nachricht. Aus, bis hier ein Dienst eingetragen ist. Text wird nur gesendet, wenn jemand eine der Schaltflächen drückt – nur das selbst Geschriebene, nie die zitierte Nachricht oder die Signatur –, und jede Person kann die Werkzeuge für sich abschalten.",
+    "AI service": "KI-Dienst",
+    "OpenAI-compatible (OpenAI, Mistral, OpenRouter, Ollama, LM Studio…)": "OpenAI-kompatibel (OpenAI, Mistral, OpenRouter, Ollama, LM Studio…)",
+    "API key": "API-Schlüssel",
+    "Model": "Modell",
+    "Base URL": "Basis-URL",
+    "Leave Model and Base URL empty for the provider's defaults. For a local model (Ollama: http://ollama:11434/v1) choose OpenAI-compatible; no key is needed. Consumer subscriptions such as Claude.ai or ChatGPT cannot be used by other apps — create an API key on the provider's developer console.": "Modell und Basis-URL leer lassen für die Standardwerte des Anbieters. Für ein lokales Modell (Ollama: http://ollama:11434/v1) OpenAI-kompatibel wählen; kein Schlüssel nötig. Verbraucher-Abos wie Claude.ai oder ChatGPT können nicht von anderen Apps genutzt werden – erstellen Sie einen API-Schlüssel in der Entwicklerkonsole des Anbieters.",
+    "Remove the key": "Schlüssel entfernen",
+    "Test": "Testen",
+    "Remove the stored API key? The AI tools turn off for everyone until a new one is set.": "Den gespeicherten API-Schlüssel entfernen? Die KI-Werkzeuge sind dann für alle aus, bis ein neuer eingetragen ist.",
+    "The AI service answered": "Der KI-Dienst hat geantwortet",
+    "The base URL must start with http:// or https://": "Die Basis-URL muss mit http:// oder https:// beginnen",
+    "Unknown AI provider": "Unbekannter KI-Anbieter",
+    "Could not save the AI tools settings": "Die Einstellungen der KI-Werkzeuge konnten nicht gespeichert werden"
   },
   "prefixes": [
     [
@@ -1944,6 +2002,22 @@
     [
       "To: ",
       "An: "
+    ],
+    [
+      "AI request failed: ",
+      "KI-Anfrage fehlgeschlagen: "
+    ],
+    [
+      "The AI service refused the request: ",
+      "Der KI-Dienst hat die Anfrage abgelehnt: "
+    ],
+    [
+      "Could not reach the AI service: ",
+      "Der KI-Dienst ist nicht erreichbar: "
+    ],
+    [
+      "The AI answer was empty, try again. Stopped because: ",
+      "Die Antwort der KI war leer, bitte erneut versuchen. Abbruchgrund: "
     ]
   ],
   "regexes": [

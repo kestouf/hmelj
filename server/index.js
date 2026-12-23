@@ -84,6 +84,7 @@ import * as holidays from './holidays.js';
 import * as schedule from './schedule.js';
 import * as analytics from './analytics.js';
 import * as proofread from './proofread.js';
+import * as aiAssist from './aiAssist.js';
 import * as userLog from './userLog.js';
 import { queryNeedsBodySearch, queryNeedsAttachmentSearch, extractStarredTerm } from './searchQuery.js';
 import * as subjectRules from './subjectRules.js';
@@ -534,6 +535,11 @@ app.get('/api/session', (req, res) => {
         // on this to know push notifications aren't available at all right now,
         // same as it already does for `'PushManager' in window`.
         vapidPublicKey: push.vapidConfigured ? config.vapidPublicKey : '',
+        // Whether the composer shows "Correct with AI" (server/aiAssist.js) —
+        // only once an administrator has configured an AI endpoint.
+        // null, or { provider, model } — named in Settings so a user can see
+        // where their text would go before using it.
+        ai: aiAssist.describe(),
       }
     : { loggedIn: false, allowSignup: getAllowSignup() || !hasAnyUser(), firstRun: !hasAnyUser(), imapLogin: imapLogin.enabled() });
 });
@@ -856,6 +862,12 @@ app.put('/api/admin/oauth/:provider', requireAdmin, wrap(async (req, res) => {
     res.status(400).json({ error: e.message });
   }
 }));
+
+// Admin: the AI tools' endpoint (server/aiAssist.js). Env vars win; the key is
+// stored encrypted and never sent back — only whether one is set.
+app.get('/api/admin/ai', requireAdmin, (req, res) => res.json(aiAssist.adminView()));
+app.put('/api/admin/ai', requireAdmin, wrap(async (req, res) => res.json(aiAssist.adminSave(req.body || {}))));
+app.post('/api/admin/ai/test', requireAdmin, wrap(async (req, res) => res.json(await aiAssist.adminTest())));
 
 // ---------- account presets (Gmail, T-2, GMX, …) ----------
 // Readable by any signed-in user (the wizard needs them); only admins edit the list.
@@ -1719,6 +1731,58 @@ function proofreadAllowed(uKey, words) {
   rec.used += words;
   return rec.used <= PROOFREAD_BUDGET;
 }
+
+// ---------- Correct with AI (server/aiAssist.js) ----------
+// A paid call to an outside service on every click, so it gets its own budget:
+// generous for writing mail, useless for scripting it.
+const AI_WINDOW_MS = 60 * 60e3;
+const AI_BUDGET = 60;                  // corrections per hour, per user
+const aiUse = new Map();               // userKey -> {until, used}
+
+app.post('/api/ai/correct', wrap(async (req, res) => {
+  if (!aiAssist.enabled()) return res.status(503).json({ error: 'AI is not configured on this server' });
+  const { segments } = req.body || {};
+  if (!Array.isArray(segments) || !segments.length || !segments.every((s) => typeof s === 'string')) {
+    const e = new Error('segments must be a non-empty array of strings'); e.status = 400; throw e;
+  }
+  if (segments.length > aiAssist.MAX_SEGMENTS || segments.reduce((n, s) => n + s.length, 0) > aiAssist.MAX_CHARS) {
+    const e = new Error('This message is too long to correct in one go'); e.status = 413; throw e;
+  }
+  const uKey = currentUser().viewerKey;
+  const now = Date.now();
+  const rec = aiUse.get(uKey);
+  if (!rec || rec.until < now) aiUse.set(uKey, { until: now + AI_WINDOW_MS, used: 1 });
+  else if (++rec.used > AI_BUDGET) { const e = new Error('Too many AI requests — try again later'); e.status = 429; throw e; }
+  res.json({ segments: await aiAssist.correct(segments) });
+}));
+
+function aiBudget() {
+  const uKey = currentUser().viewerKey;
+  const now = Date.now();
+  const rec = aiUse.get(uKey);
+  if (!rec || rec.until < now) aiUse.set(uKey, { until: now + AI_WINDOW_MS, used: 1 });
+  else if (++rec.used > AI_BUDGET) { const e = new Error('Too many AI requests — try again later'); e.status = 429; throw e; }
+}
+
+app.post('/api/ai/rewrite', wrap(async (req, res) => {
+  if (!aiAssist.enabled()) return res.status(503).json({ error: 'AI is not configured on this server' });
+  const { text, mode, lang } = req.body || {};
+  if (typeof text !== 'string' || !text.trim()) { const e = new Error('text must be a non-empty string'); e.status = 400; throw e; }
+  if (text.length > aiAssist.MAX_CHARS) { const e = new Error('This message is too long to rewrite in one go'); e.status = 413; throw e; }
+  if (!aiAssist.REWRITE_MODES.includes(mode)) { const e = new Error('Unknown rewrite mode'); e.status = 400; throw e; }
+  aiBudget();
+  res.json({ text: await aiAssist.rewrite(text, mode, lang) });
+}));
+
+app.post('/api/ai/summarize', wrap(async (req, res) => {
+  if (!aiAssist.enabled()) return res.status(503).json({ error: 'AI is not configured on this server' });
+  const { subject = '', from = '', text } = req.body || {};
+  if (typeof text !== 'string' || !text.trim()) { const e = new Error('text must be a non-empty string'); e.status = 400; throw e; }
+  aiBudget();
+  // A long thread is mostly old quotes; the start carries what is new.
+  const body = text.length > 40000 ? text.slice(0, 40000) + '\n[…]' : text;
+  res.json({ summary: await aiAssist.summarize({ subject: String(subject).slice(0, 500), from: String(from).slice(0, 300), text: body }, store.getSettings().language) });
+}));
 
 app.post('/api/proofread', wrap(async (req, res) => {
   const { words, language = 'auto', warm } = req.body || {};

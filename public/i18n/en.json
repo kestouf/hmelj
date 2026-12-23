@@ -1710,7 +1710,65 @@
     "How do you want to add these images?": "How do you want to add these images?",
     "As attachment": "As attachment",
     "Insert in the text": "Insert in the text",
-    "That is not a valid time": "That is not a valid time"
+    "That is not a valid time": "That is not a valid time",
+    "Nothing to correct yet": "Nothing to correct yet",
+    "No mistakes found": "No mistakes found",
+    "{n} corrections suggested": "{n} corrections suggested",
+    "Only the text you wrote was sent — not the quoted message or your signature.": "Only the text you wrote was sent — not the quoted message or your signature.",
+    "Apply": "Apply",
+    "The message changed meanwhile — correct it again": "The message changed meanwhile — correct it again",
+    "Some text changed meanwhile and was left as it was": "Some text changed meanwhile and was left as it was",
+    "AI: correct, rephrase, shorten, translate": "AI: correct, rephrase, shorten, translate",
+    "✨ AI ▾": "✨ AI ▾",
+    "✓ Correct spelling and grammar": "✓ Correct spelling and grammar",
+    "↻ Rephrase": "↻ Rephrase",
+    "👔 Make it more professional": "👔 Make it more professional",
+    "✂ Make it shorter": "✂ Make it shorter",
+    "🌐 Translate into English": "🌐 Translate into English",
+    "🌐 Translate into French": "🌐 Translate into French",
+    "🌐 Translate into German": "🌐 Translate into German",
+    "🌐 Translate into Slovenian": "🌐 Translate into Slovenian",
+    "🌐 Translate into another language…": "🌐 Translate into another language…",
+    "Translate into which language?": "Translate into which language?",
+    "e.g. Spanish, Italian, Portuguese": "e.g. Spanish, Italian, Portuguese",
+    "Nothing to rewrite yet": "Nothing to rewrite yet",
+    "Rephrased": "Rephrased",
+    "More professional": "More professional",
+    "Shorter": "Shorter",
+    "Translation": "Translation",
+    "Replaces the text you wrote. Its formatting (bold, links, colours) is not kept; the quoted message and your signature stay as they are.": "Replaces the text you wrote. Its formatting (bold, links, colours) is not kept; the quoted message and your signature stay as they are.",
+    "Replace": "Replace",
+    "The message changed meanwhile — try again": "The message changed meanwhile — try again",
+    "Summarise with AI": "Summarise with AI",
+    "This message has no text to summarise": "This message has no text to summarise",
+    "Summary": "Summary",
+    "Written by AI from this message — check anything important in the message itself.": "Written by AI from this message — check anything important in the message itself.",
+    "AI tools": "AI tools",
+    "The ✨ menu when writing (correct, rephrase, shorten, translate) and ✨ Summarise on a message. Text is sent only when you press one of them, to the service this server is set up with: {service}.": "The ✨ menu when writing (correct, rephrase, shorten, translate) and ✨ Summarise on a message. Text is sent only when you press one of them, to the service this server is set up with: {service}.",
+    "Text replaced": "Text replaced",
+    "AI is not configured on this server": "AI is not configured on this server",
+    "Too many AI requests — try again later": "Too many AI requests — try again later",
+    "This message is too long to correct in one go": "This message is too long to correct in one go",
+    "This message is too long to rewrite in one go": "This message is too long to rewrite in one go",
+    "The AI service took too long to answer": "The AI service took too long to answer",
+    "The AI answer could not be used — try again": "The AI answer could not be used — try again",
+    "The AI answer was empty — try again": "The AI answer was empty — try again",
+    "Unknown rewrite mode": "Unknown rewrite mode",
+    "Which language should it be translated into?": "Which language should it be translated into?",
+    "The ✨ menu in the composer (correct, rephrase, more professional, shorter, translate) and ✨ Summarise on a message. Off until an endpoint is set here. Text is sent only when a user presses one of the buttons — only what they wrote, never the quoted message or their signature — and each user can turn the tools off for themselves.": "The ✨ menu in the composer (correct, rephrase, more professional, shorter, translate) and ✨ Summarise on a message. Off until an endpoint is set here. Text is sent only when a user presses one of the buttons — only what they wrote, never the quoted message or their signature — and each user can turn the tools off for themselves.",
+    "AI service": "AI service",
+    "OpenAI-compatible (OpenAI, Mistral, OpenRouter, Ollama, LM Studio…)": "OpenAI-compatible (OpenAI, Mistral, OpenRouter, Ollama, LM Studio…)",
+    "API key": "API key",
+    "Model": "Model",
+    "Base URL": "Base URL",
+    "Leave Model and Base URL empty for the provider's defaults. For a local model (Ollama: http://ollama:11434/v1) choose OpenAI-compatible; no key is needed. Consumer subscriptions such as Claude.ai or ChatGPT cannot be used by other apps — create an API key on the provider's developer console.": "Leave Model and Base URL empty for the provider's defaults. For a local model (Ollama: http://ollama:11434/v1) choose OpenAI-compatible; no key is needed. Consumer subscriptions such as Claude.ai or ChatGPT cannot be used by other apps — create an API key on the provider's developer console.",
+    "Remove the key": "Remove the key",
+    "Test": "Test",
+    "Remove the stored API key? The AI tools turn off for everyone until a new one is set.": "Remove the stored API key? The AI tools turn off for everyone until a new one is set.",
+    "The AI service answered": "The AI service answered",
+    "The base URL must start with http:// or https://": "The base URL must start with http:// or https://",
+    "Unknown AI provider": "Unknown AI provider",
+    "Could not save the AI tools settings": "Could not save the AI tools settings"
   },
   "prefixes": [
     [
@@ -1944,6 +2002,22 @@
     [
       "To: ",
       "To: "
+    ],
+    [
+      "AI request failed: ",
+      "AI request failed: "
+    ],
+    [
+      "The AI service refused the request: ",
+      "The AI service refused the request: "
+    ],
+    [
+      "Could not reach the AI service: ",
+      "Could not reach the AI service: "
+    ],
+    [
+      "The AI answer was empty, try again. Stopped because: ",
+      "The AI answer was empty, try again. Stopped because: "
     ]
   ],
   "regexes": [

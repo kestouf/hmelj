@@ -1710,7 +1710,65 @@
     "How do you want to add these images?": "Kako želite dodati te slike?",
     "As attachment": "Kot priponko",
     "Insert in the text": "Vstavi v besedilo",
-    "That is not a valid time": "To ni veljaven čas"
+    "That is not a valid time": "To ni veljaven čas",
+    "Nothing to correct yet": "Ni še ničesar za popraviti",
+    "No mistakes found": "Ni najdenih napak",
+    "{n} corrections suggested": "Predlaganih popravkov: {n}",
+    "Only the text you wrote was sent — not the quoted message or your signature.": "Poslano je bilo le besedilo, ki ste ga napisali – ne citirano sporočilo in ne vaš podpis.",
+    "Apply": "Uporabi",
+    "The message changed meanwhile — correct it again": "Sporočilo se je medtem spremenilo – popravite ga znova",
+    "Some text changed meanwhile and was left as it was": "Del besedila se je medtem spremenil in je ostal nespremenjen",
+    "AI: correct, rephrase, shorten, translate": "UI: popravi, preoblikuj, skrajšaj, prevedi",
+    "✨ AI ▾": "✨ UI ▾",
+    "✓ Correct spelling and grammar": "✓ Popravi črkovanje in slovnico",
+    "↻ Rephrase": "↻ Preoblikuj",
+    "👔 Make it more professional": "👔 Bolj profesionalno",
+    "✂ Make it shorter": "✂ Skrajšaj",
+    "🌐 Translate into English": "🌐 Prevedi v angleščino",
+    "🌐 Translate into French": "🌐 Prevedi v francoščino",
+    "🌐 Translate into German": "🌐 Prevedi v nemščino",
+    "🌐 Translate into Slovenian": "🌐 Prevedi v slovenščino",
+    "🌐 Translate into another language…": "🌐 Prevedi v drug jezik …",
+    "Translate into which language?": "V kateri jezik naj prevedem?",
+    "e.g. Spanish, Italian, Portuguese": "npr. španščina, italijanščina, portugalščina",
+    "Nothing to rewrite yet": "Ni še ničesar za preoblikovati",
+    "Rephrased": "Preoblikovano",
+    "More professional": "Bolj profesionalno",
+    "Shorter": "Krajše",
+    "Translation": "Prevod",
+    "Replaces the text you wrote. Its formatting (bold, links, colours) is not kept; the quoted message and your signature stay as they are.": "Zamenja besedilo, ki ste ga napisali. Oblikovanje (krepko, povezave, barve) se ne ohrani; citirano sporočilo in podpis ostaneta nespremenjena.",
+    "Replace": "Zamenjaj",
+    "The message changed meanwhile — try again": "Sporočilo se je medtem spremenilo – poskusite znova",
+    "Summarise with AI": "Povzemi z UI",
+    "This message has no text to summarise": "To sporočilo nima besedila za povzetek",
+    "Summary": "Povzetek",
+    "Written by AI from this message — check anything important in the message itself.": "Napisala UI iz tega sporočila – pomembne podrobnosti preverite v samem sporočilu.",
+    "AI tools": "Orodja UI",
+    "The ✨ menu when writing (correct, rephrase, shorten, translate) and ✨ Summarise on a message. Text is sent only when you press one of them, to the service this server is set up with: {service}.": "Meni ✨ med pisanjem (popravi, preoblikuj, skrajšaj, prevedi) in ✨ Povzemi pri sporočilu. Besedilo se pošlje le, ko pritisnete enega od njiju, in sicer storitvi, nastavljeni na tem strežniku: {service}.",
+    "Text replaced": "Besedilo zamenjano",
+    "AI is not configured on this server": "UI na tem strežniku ni nastavljena",
+    "Too many AI requests — try again later": "Preveč zahtev UI – poskusite znova pozneje",
+    "This message is too long to correct in one go": "To sporočilo je predolgo, da bi ga popravili naenkrat",
+    "This message is too long to rewrite in one go": "To sporočilo je predolgo, da bi ga preoblikovali naenkrat",
+    "The AI service took too long to answer": "Storitev UI se je predolgo odzivala",
+    "The AI answer could not be used — try again": "Odgovora UI ni bilo mogoče uporabiti – poskusite znova",
+    "The AI answer was empty — try again": "Odgovor UI je bil prazen – poskusite znova",
+    "Unknown rewrite mode": "Neznan način preoblikovanja",
+    "Which language should it be translated into?": "V kateri jezik naj se prevede?",
+    "The ✨ menu in the composer (correct, rephrase, more professional, shorter, translate) and ✨ Summarise on a message. Off until an endpoint is set here. Text is sent only when a user presses one of the buttons — only what they wrote, never the quoted message or their signature — and each user can turn the tools off for themselves.": "Meni ✨ v urejevalniku (popravi, preoblikuj, bolj profesionalno, skrajšaj, prevedi) in ✨ Povzemi pri sporočilu. Izklopljeno, dokler tukaj ni nastavljena storitev. Besedilo se pošlje le, ko uporabnik pritisne enega od gumbov – le tisto, kar je napisal, nikoli citirano sporočilo ali podpis – in vsak uporabnik lahko orodja zase izklopi.",
+    "AI service": "Storitev UI",
+    "OpenAI-compatible (OpenAI, Mistral, OpenRouter, Ollama, LM Studio…)": "Združljivo z OpenAI (OpenAI, Mistral, OpenRouter, Ollama, LM Studio …)",
+    "API key": "Ključ API",
+    "Model": "Model",
+    "Base URL": "Osnovni URL",
+    "Leave Model and Base URL empty for the provider's defaults. For a local model (Ollama: http://ollama:11434/v1) choose OpenAI-compatible; no key is needed. Consumer subscriptions such as Claude.ai or ChatGPT cannot be used by other apps — create an API key on the provider's developer console.": "Model in osnovni URL pustite prazna za privzete vrednosti ponudnika. Za lokalni model (Ollama: http://ollama:11434/v1) izberite združljivo z OpenAI; ključ ni potreben. Naročnin, kot sta Claude.ai ali ChatGPT, druge aplikacije ne morejo uporabljati – ključ API ustvarite v razvijalski konzoli ponudnika.",
+    "Remove the key": "Odstrani ključ",
+    "Test": "Preizkusi",
+    "Remove the stored API key? The AI tools turn off for everyone until a new one is set.": "Odstranim shranjeni ključ API? Orodja UI se izklopijo za vse, dokler ne nastavite novega.",
+    "The AI service answered": "Storitev UI je odgovorila",
+    "The base URL must start with http:// or https://": "Osnovni URL se mora začeti s http:// ali https://",
+    "Unknown AI provider": "Neznan ponudnik UI",
+    "Could not save the AI tools settings": "Nastavitev orodij UI ni bilo mogoče shraniti"
   },
   "prefixes": [
     [
@@ -1944,6 +2002,22 @@
     [
       "To: ",
       "Za: "
+    ],
+    [
+      "AI request failed: ",
+      "Zahteva UI ni uspela: "
+    ],
+    [
+      "The AI service refused the request: ",
+      "Storitev UI je zavrnila zahtevo: "
+    ],
+    [
+      "Could not reach the AI service: ",
+      "Storitve UI ni bilo mogoče doseči: "
+    ],
+    [
+      "The AI answer was empty, try again. Stopped because: ",
+      "Odgovor UI je bil prazen, poskusite znova. Razlog za ustavitev: "
     ]
   ],
   "regexes": [

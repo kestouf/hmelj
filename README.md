@@ -127,6 +127,7 @@ over this connection, and installing it as a PWA requires HTTPS.
 - **A reply you started is marked in the list** — the ✎ against a message you began answering and left, with *Continue* or *Discard* on its menu, so an unfinished reply is not something you have to remember on your own
 - **Attachments stay in view** — the files on a message sit just above Send rather than under the quoted thread, so attaching one to a long reply is something you can see happened
 - **Spell checking** as you type — Slovenian and English, detected automatically
+- **AI tools, off unless you set them up** — with an API key (Claude, OpenAI, Mistral…) or a local model (Ollama, LM Studio), the composer gets a ✨ menu (correct spelling and grammar keeping the formatting, rephrase, more professional, shorter, translate) and an open message gets ✨ *Summarise*. Only your own text is sent, never the quoted message or the signature; every result is shown before it replaces anything, and can be undone. Each user can turn the tools off in Settings › Compose
 - **Contact autocomplete**, learned from the mail you actually send
 
 ### Organising
@@ -212,6 +213,10 @@ All configuration is environment variables; every one is optional.
 | `FCM_SERVICE_ACCOUNT_PATH` | `DATA_DIR/fcm-service-account.json` | Firebase key for Android app push |
 | `MS_OAUTH_CLIENT_ID` / `MS_OAUTH_TENANT` | — | Microsoft OAuth client, if you would rather not use Settings → Admin |
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | — | Google OAuth client, likewise |
+| `AI_API_KEY` | — | Turns on the AI tools in the composer and the reader. Optional: the same four settings can be entered in **Settings › Admin › AI tools** (the key is stored encrypted); a variable set here wins over what is saved there. Unset everywhere: no AI button anywhere, nothing is ever sent |
+| `AI_PROVIDER` | `anthropic` | `anthropic` (Claude API) or `openai` (any OpenAI-compatible endpoint: OpenAI, Mistral, OpenRouter, Ollama, LM Studio…) |
+| `AI_MODEL` | `claude-haiku-5-5` / `gpt-4o-mini` | Model name, as the provider spells it |
+| `AI_BASE_URL` | the provider's own | API base URL. With `AI_PROVIDER=openai` this alone is enough for a local server that needs no key, e.g. `http://ollama:11434/v1` |
 
 `.env.example` is the same list with the reasoning attached.
 📖 **[Environment variables →](https://thehijacker.github.io/hmelj/#env)**

@@ -509,6 +509,7 @@ const Settings = (() => {
       ${field('Warn about a missing subject', chk('s-subjectwarn', draft.subjectReminder !== false), 'Before sending, asks when the subject line is empty. Cancel puts the cursor in the subject field; Send anyway sends it as it is.')}
       ${field('Offer Reply to all', chk('s-replyall', draft.replyAllNudge !== false), 'When you press Reply on a message that had other people on it, offer to reply to all of them instead. A message addressed only to you never asks.')}
       ${field('Check spelling as I type', chk('s-spellcheck', draft.spellcheck !== false), 'Slovenian and English, detected automatically. Spelling only — no grammar. Off uses your browser\'s own spellchecker instead.')}
+      ${state.session?.ai ? field('AI tools', chk('s-aitools', draft.aiTools !== false), I18n.t('The ✨ menu when writing (correct, rephrase, shorten, translate) and ✨ Summarise on a message. Text is sent only when you press one of them, to the service this server is set up with: {service}.').replace('{service}', `${state.session.ai.provider} · ${state.session.ai.model}`)) : ''}
     </div>`;
   }
 
@@ -5303,6 +5304,7 @@ const Settings = (() => {
   let adminSettings = { allowSignup: true };
   let adminPresets = [];
   let adminOAuth = [];
+  let adminAI = null;
   let adminFonts = [];
 
   function userRow(u) {
@@ -5349,6 +5351,85 @@ const Settings = (() => {
    * here — the field shows whether one exists and follows the same "blank means
    * keep it" rule as every password field in Hmelj.
    */
+  /** Settings › Admin › AI tools (server/aiAssist.js). */
+  function aiToolsCard(a) {
+    const env = a.envManaged || {};
+    const pinned = (k) => (env[k] ? ' disabled title="' + escAttr(I18n.t('Set by environment variables — edit those and restart to change it.')) + '"' : '');
+    const d = a.defaults?.[a.provider] || {};
+    return `<p class="set-section" style="border:0;margin-top:20px">${I18n.t('AI tools')}</p>
+      <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('The ✨ menu in the composer (correct, rephrase, more professional, shorter, translate) and ✨ Summarise on a message. Off until an endpoint is set here. Text is sent only when a user presses one of the buttons — only what they wrote, never the quoted message or their signature — and each user can turn the tools off for themselves.')}</p>
+      <div class="card" id="ai-card">
+        <div class="row"><b>${I18n.t('AI service')}</b><span class="spacer"></span>
+          <span class="set-hint" style="margin:0">${a.enabled ? '✓ ' + I18n.t('Configured') : I18n.t('Not configured')}</span></div>
+        <div class="row"><label style="flex:1">${I18n.t('Provider')}
+          <select id="ai-provider"${pinned('provider')}>
+            <option value="anthropic"${a.provider === 'anthropic' ? ' selected' : ''}>Anthropic (Claude API)</option>
+            <option value="openai"${a.provider === 'openai' ? ' selected' : ''}>${I18n.t('OpenAI-compatible (OpenAI, Mistral, OpenRouter, Ollama, LM Studio…)')}</option>
+          </select></label></div>
+        <div class="row"><label style="flex:1">${I18n.t('API key')}
+          <input id="ai-key" type="password" autocomplete="new-password"${pinned('apiKey')}
+                 placeholder="${a.hasKey ? escAttr(I18n.t('(unchanged)')) : 'sk-…'}"></label></div>
+        <div class="row"><label style="flex:1">${I18n.t('Model')}
+          <input id="ai-model" value="${escAttr(a.model)}" placeholder="${escAttr(d.model || '')}"${pinned('model')}></label></div>
+        <div class="row"><label style="flex:1">${I18n.t('Base URL')}
+          <input id="ai-base" value="${escAttr(a.baseUrl)}" placeholder="${escAttr(d.baseUrl || '')}"${pinned('baseUrl')}></label></div>
+        <div class="row"><span class="set-hint" style="margin:0">${I18n.t('Leave Model and Base URL empty for the provider\'s defaults. For a local model (Ollama: http://ollama:11434/v1) choose OpenAI-compatible; no key is needed. Consumer subscriptions such as Claude.ai or ChatGPT cannot be used by other apps — create an API key on the provider\'s developer console.')}</span></div>
+        <div class="row">
+          ${a.hasKey && !env.apiKey ? `<button class="link-btn" id="ai-clear" style="color:var(--danger)">${I18n.t('Remove the key')}</button>` : ''}
+          <span class="spacer"></span>
+          <button class="btn-sm" id="ai-test"${a.enabled ? '' : ' disabled'}>${I18n.t('Test')}</button>
+          <button class="btn-sm" id="ai-save">${I18n.t('Save')}</button>
+        </div>
+      </div>`;
+  }
+
+  // Set by bindAiToolsCard: saves the AI tools card if it was changed.
+  let aiPendingSave = null;
+
+  function bindAiToolsCard() {
+    const card = document.getElementById('ai-card');
+    if (!card) return;
+    const refresh = async () => {
+      adminAI = await API.adminAI();
+      card.outerHTML = aiToolsCard(adminAI).replace(/^[\s\S]*?(<div class="card" id="ai-card">)/, '$1');
+      bindAiToolsCard();
+      // The composer and the reader read this from the session.
+      try { const s = await API.get('/api/session'); if (s?.ai !== undefined) state.session.ai = s.ai; } catch { /* next load */ }
+    };
+    // Read from the card itself: after a tab switch it is no longer in the page.
+    const saveCard = () => API.adminSaveAI({
+      provider: card.querySelector('#ai-provider').value,
+      apiKey: card.querySelector('#ai-key').value,
+      model: card.querySelector('#ai-model').value.trim(),
+      baseUrl: card.querySelector('#ai-base').value.trim(),
+    });
+    // The footer Save saves every tab (see saveSettings), so it carries a
+    // change made here too, not only this card's own button.
+    let dirty = false;
+    card.querySelectorAll('input, select').forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { dirty = true; }));
+    aiPendingSave = async () => { if (dirty) { await saveCard(); dirty = false; if (card.isConnected) await refresh(); } };
+    document.getElementById('ai-save').addEventListener('click', async () => {
+      try {
+        await saveCard();
+        dirty = false;
+        toast(I18n.t('Saved'));
+        await refresh();
+      } catch (e) { toast('Save failed: ' + e.message, 6000); }
+    });
+    document.getElementById('ai-clear')?.addEventListener('click', async () => {
+      if (!await Dialog.confirm(I18n.t('Remove the stored API key? The AI tools turn off for everyone until a new one is set.'), { danger: true })) return;
+      try { await API.adminSaveAI({ clearKey: true }); await refresh(); } catch (e) { toast('Save failed: ' + e.message); }
+    });
+    document.getElementById('ai-test').addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const r = await API.adminTestAI();
+        toast(`✓ ${I18n.t('The AI service answered')} (${r.model})`, 5000);
+      } catch (err) { toast('AI request failed: ' + err.message, 8000); }
+      finally { b.disabled = false; }
+    });
+  }
+
   function oauthProviderRow(p) {
     const setupHelp = p.id === 'google'
       ? I18n.t('In the Google Cloud console: APIs & Services → Credentials → Create credentials → OAuth client ID → application type "Web application", and paste this URI under Authorized redirect URIs. On the OAuth consent screen add the scope https://mail.google.com/ — and set the publishing status to "In production", otherwise Google expires the sign-in every 7 days. Verification is not needed for your own use; users just click through an "unverified app" warning once.')
@@ -5449,7 +5530,7 @@ const Settings = (() => {
 
   async function renderAdmin() {
     body().innerHTML = `<p class="set-hint" style="grid-column:auto">Loading…</p>`;
-    [adminUsers, adminSettings, adminPresets, adminOAuth, adminFonts] = await Promise.all([API.adminUsers(), API.adminSettings(), API.presets(), API.adminOAuth().catch(() => []), API.fonts()]);
+    [adminUsers, adminSettings, adminPresets, adminOAuth, adminFonts, adminAI] = await Promise.all([API.adminUsers(), API.adminSettings(), API.presets(), API.adminOAuth().catch(() => []), API.fonts(), API.adminAI().catch(() => null)]);
     body().innerHTML = `
       <div class="card-list">${adminUsers.map(userRow).join('')}</div>
       <p class="set-section" style="border:0;margin-top:20px">Sign-up</p>
@@ -5457,6 +5538,7 @@ const Settings = (() => {
       <p class="set-section" style="border:0;margin-top:20px">${I18n.t('OAuth providers')}</p>
       <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets users add mail accounts by signing in with the provider instead of storing a password — required for Outlook.com and Microsoft 365, which no longer accept passwords for IMAP/SMTP, and the alternative to an app password for Gmail. Register an application with the provider, then paste its client ID (and, for Google, its client secret) here. Each provider says below exactly how it has to be registered.')}</p>
       <div class="card-list">${adminOAuth.map(oauthProviderRow).join('')}</div>
+      ${adminAI ? aiToolsCard(adminAI) : ''}
       <p class="set-section" style="border:0;margin-top:20px">Account presets</p>
       <div class="card-list">${adminPresets.map(presetRow).join('')}</div>
       <p><button class="link-btn" id="ap-add">+ Add preset</button></p>
@@ -5465,6 +5547,7 @@ const Settings = (() => {
       <div class="card-list" id="fnt-list">${adminFonts.map(fontFamilyRow).join('')}</div>
       <p><button class="link-btn" id="fnt-add-family">+ ${I18n.t('Add font family')}</button></p>`;
 
+    bindAiToolsCard();
     body().querySelectorAll('.oa-save').forEach((b) => b.addEventListener('click', async () => {
       const card = b.closest('[data-oap]');
       try {
@@ -5624,7 +5707,7 @@ const Settings = (() => {
         });
         break;
       case 'compose':
-        Object.assign(draft, { undoSendSeconds: +g('s-undosend').value, attachmentReminder: g('s-attachwarn').checked, subjectReminder: g('s-subjectwarn').checked, replyAllNudge: g('s-replyall').checked, composeFormat: g('s-format').value, composeFont: g('s-compose-font').value, replyQuotePosition: g('s-quote').value, autosaveDraftSeconds: +g('s-autosave').value, requestReadReceipt: g('s-receipt').checked, spellcheck: g('s-spellcheck').checked });
+        Object.assign(draft, { undoSendSeconds: +g('s-undosend').value, attachmentReminder: g('s-attachwarn').checked, subjectReminder: g('s-subjectwarn').checked, replyAllNudge: g('s-replyall').checked, composeFormat: g('s-format').value, composeFont: g('s-compose-font').value, replyQuotePosition: g('s-quote').value, autosaveDraftSeconds: +g('s-autosave').value, requestReadReceipt: g('s-receipt').checked, spellcheck: g('s-spellcheck').checked, aiTools: g('s-aitools') ? g('s-aitools').checked : draft.aiTools });
         break;
       case 'identities': collectIdentities(); break;
       case 'filters': collectFilters(); break;
@@ -6321,6 +6404,7 @@ const Settings = (() => {
    * Folders once, and the next plain open is still Folders. */
   async function open(startTab) {
     draft = { ...state.settings };
+    aiPendingSave = null; // nothing pending from an earlier visit
     identities = structuredClone(state.identities);
     filters = await API.filters();
     subjectRules = await API.subjectRules();
@@ -6448,6 +6532,11 @@ const Settings = (() => {
       // below, which is what makes a rename or reorder show without a reload.
     } catch (e) {
       toast(I18n.t('Could not save the saved searches') + ': ' + e.message, 5000);
+    }
+    try {
+      await aiPendingSave?.();
+    } catch (e) {
+      toast(I18n.t('Could not save the AI tools settings') + ': ' + e.message, 5000);
     }
     try {
       // Compose is told directly, so the 📋 button appears or disappears

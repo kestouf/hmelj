@@ -591,6 +591,9 @@ const API = {
   oauthStatus: (state) => API.get('/api/oauth/status?state=' + encodeURIComponent(state)),
   oauthAttach: (state, accountId) => API.post('/api/oauth/attach', { state, accountId }),
   adminOAuth: () => API.get('/api/admin/oauth'),
+  adminAI: () => API.get('/api/admin/ai'),
+  adminSaveAI: (body) => API.put('/api/admin/ai', body),
+  adminTestAI: () => API.post('/api/admin/ai/test', {}),
   adminSaveOAuth: (provider, body) => API.put('/api/admin/oauth/' + encodeURIComponent(provider), body),
 
   presets: () => API.get('/api/presets'),

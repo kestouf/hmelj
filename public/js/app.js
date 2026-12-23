@@ -7027,6 +7027,41 @@ function iconHtml(name, cls = '') {
   return `<span class="app-icon${cls ? ' ' + cls : ''}" style="--icon:url(/images/${name}.svg)" aria-hidden="true"></span>`;
 }
 
+/**
+ * "✨ Summarise" on an open message (server/aiAssist.js#summarize). Sends the
+ * message's text — the quoted conversation under it included, which is often
+ * the point — and shows the summary in a dialog; nothing is stored.
+ */
+async function summarizeMessage(msg, btn) {
+  if (btn.disabled) return;
+  let text = String(msg.text || '').trim();
+  if (!text && msg.html) {
+    const doc = new DOMParser().parseFromString(
+      msg.html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, '\n$&'), 'text/html');
+    doc.querySelectorAll('script, style, head').forEach((n) => n.remove());
+    text = (doc.body?.textContent || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
+  }
+  if (!text) { toast(I18n.t('This message has no text to summarise')); return; }
+  const from = msg.from?.[0] ? `${msg.from[0].name || ''} <${msg.from[0].address || ''}>`.trim() : '';
+  btn.disabled = true;
+  btn.classList.add('mv-act-busy');
+  let summary;
+  try {
+    summary = (await API.post('/api/ai/summarize', { subject: msg.subject || '', from, text })).summary;
+  } catch (e) {
+    toast('AI request failed: ' + (e?.message || ''), 6000);
+    return;
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('mv-act-busy');
+  }
+  await Dialog.alert('', {
+    title: I18n.t('Summary'),
+    bodyHtml: `<div class="ai-preview ai-summary">${esc(summary)}</div>`
+      + `<div class="ai-note">${esc(I18n.t('Written by AI from this message — check anything important in the message itself.'))}</div>`,
+  });
+}
+
 /** Reply / Reply all / Forward, on the message itself rather than two clicks
  *  into the ⋯ menu — they are most of what anybody does with an open message.
  *
@@ -7045,6 +7080,7 @@ function messageActionsHtml(unsubBanner = '') {
   return `<div class="mv-actions">
     <div class="mv-actions-left">${unsubBanner}</div>
     <div class="mv-actions-btns">
+      ${state.session?.ai && state.settings.aiTools !== false ? `<button class="icon-btn mv-act mv-act-ai" title="${escAttr(I18n.t('Summarise with AI'))}" aria-label="${escAttr(I18n.t('Summarise with AI'))}">✨</button>` : ''}
       ${act('mv-act-reply', 'reply', 'Reply')}
       ${act('mv-act-replyall', 'reply-all', 'Reply all')}
       ${act('mv-act-forward', 'forward', 'Forward')}
@@ -7339,6 +7375,7 @@ function buildMessageCard(msg, listEntry, { collapsed = null, inThread = false }
     setHeadCollapsed(false);
   });
   $('.mv-star-btn', card).addEventListener('click', mvToggleStar);
+  $('.mv-act-ai', card)?.addEventListener('click', (e) => summarizeMessage(msg, e.currentTarget));
   $('.mv-act-reply', card).addEventListener('click', () => Compose.reply(msg, false));
   $('.mv-act-replyall', card).addEventListener('click', () => Compose.reply(msg, true));
   $('.mv-act-forward', card).addEventListener('click', () => Compose.forward(msg, msg.__folder));

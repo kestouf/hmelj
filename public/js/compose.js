@@ -708,6 +708,7 @@ const Compose = (() => {
     const w = el();
     w.hidden = false;
     w.classList.remove('minimized');
+    syncAiButton(); // the setting may have changed since the last message
     attachments = [];
     draftUid = null;
     replyMeta = null;
@@ -2597,7 +2598,7 @@ const Compose = (() => {
     // by richToolbarHtml now, and a selector that depended on where they sit
     // would break the next time the bar is reordered.
     document.getElementById('editor-toolbar').querySelectorAll('button').forEach((b) => {
-      if (b.dataset.panel !== 'emoji' && b.id !== 'c-lang') b.disabled = plain;
+      if (b.dataset.panel !== 'emoji' && b.id !== 'c-lang' && b.id !== 'c-ai') b.disabled = plain;
     });
     closeToolbarPanel();
     if (convert) {
@@ -2890,6 +2891,253 @@ const Compose = (() => {
     }
   }
 
+  /**
+   * "✨ Correct": sends what the user WROTE to the server's AI endpoint
+   * (server/aiAssist.js) and shows the corrections before touching anything.
+   *
+   * Rich mode sends the text nodes one by one and writes each answer back into
+   * the same node, so bold, links and lists survive untouched; the quoted
+   * original and the signature are never sent — same boundary attachmentCheck
+   * uses. Plain mode sends the part above the quote and above the "-- "
+   * signature delimiter as one piece.
+   */
+  function aiTextNodes() {
+    const ed = document.getElementById('c-editor');
+    const host = ed.querySelector(':scope > .' + BODY_CLASS) || ed;
+    const skip = '.' + QUOTE_CLASS + ', .' + SIGNATURE_WRAP;
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement?.closest(skip) || !/\S/.test(n.nodeValue)
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+    return nodes;
+  }
+
+  function aiPlainParts() {
+    const ta = document.getElementById('c-editor-plain');
+    const text = ta.value;
+    let end = plainQuoteTail && text.endsWith(plainQuoteTail) ? text.length - plainQuoteTail.length : text.length;
+    // The signature: the one this composer put there if it is still intact,
+    // otherwise the FIRST "-- " line — the standard delimiter. A signature
+    // can itself contain such lines, so the last one would leave its top
+    // half in the text sent.
+    const head = text.slice(0, end);
+    if (insertedSignaturePlainText && head.endsWith(insertedSignaturePlainText)) {
+      end -= insertedSignaturePlainText.length;
+    } else {
+      const m = /(^|\n)--[ \u00a0]?(\n|$)/.exec(head);
+      if (m) end = m.index;
+    }
+    return { ta, head: text.slice(0, end), tail: text.slice(end) };
+  }
+
+  let aiBusy = false;
+  /** Server has an AI endpoint AND this user hasn't turned the tools off. */
+  function aiOn() { return !!state.session?.ai && state.settings.aiTools !== false; }
+  function syncAiButton() { document.getElementById('c-ai').hidden = !aiOn(); }
+
+  /** One step back after Apply/Replace: the editor's own undo can't, since
+   *  the change was made to the DOM rather than typed. */
+  function offerAiUndo(restore) {
+    toast(I18n.t('Text replaced'), 8000, () => { restore(); dirty = true; }, I18n.t('Undo'));
+  }
+  async function aiCorrect() {
+    if (aiBusy) return;
+    const btn = document.getElementById('c-ai');
+    const plain = isPlain();
+    let nodes = null, parts = null, segments;
+    if (plain) { parts = aiPlainParts(); segments = /\S/.test(parts.head) ? [parts.head] : []; }
+    else { nodes = aiTextNodes(); segments = nodes.map((n) => n.nodeValue); }
+    if (!segments.length) { toast(I18n.t('Nothing to correct yet')); return; }
+
+    aiBusy = true;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = '✨ …';
+    let fixed;
+    try {
+      fixed = (await API.post('/api/ai/correct', { segments })).segments;
+    } catch (e) {
+      toast('AI request failed: ' + (e?.message || ''), 6000);
+      return;
+    } finally {
+      aiBusy = false;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+
+    const pairs = segments.map((a, i) => [a, fixed[i]]);
+    const count = AiCorrect.changeCount(pairs);
+    if (!count) { toast(I18n.t('No mistakes found')); return; }
+
+    // The preview reads like the message: fragments of one paragraph (split
+    // only where bold or a link starts) run on, and a new line starts where
+    // the message has one. Paragraphs with no correction are left out, so a
+    // long message with two typos is not a wall of grey text.
+    const block = (n) => n.parentElement?.closest('div, p, li, blockquote, h1, h2, h3, td, pre') || null;
+    const paras = [];
+    pairs.forEach(([a, b], i) => {
+      const key = plain ? null : block(nodes[i]);
+      const last = paras[paras.length - 1];
+      if (last && last.key === key) { last.a += a; last.b += b; } else paras.push({ key, a, b });
+    });
+    const shown = paras.filter((p) => p.a !== p.b).map((p) => AiCorrect.diffHtml(p.a, p.b));
+    const choice = await Dialog.choose('', {
+      title: I18n.t('{n} corrections suggested').replace('{n}', count),
+      bodyHtml: `<div class="ai-preview">${shown.join('<span class="ai-sep"></span>')}</div>`
+        + `<div class="ai-note">${I18n.t('Only the text you wrote was sent — not the quoted message or your signature.')}</div>`,
+      buttons: [{ label: I18n.t('Apply'), value: 'apply', primary: true }],
+    });
+    if (choice !== 'apply') return;
+
+    if (plain) {
+      // Re-read: the user could have typed while the dialog was open.
+      const now = aiPlainParts();
+      if (now.head !== parts.head) { toast(I18n.t('The message changed meanwhile — correct it again')); return; }
+      const before = now.ta.value;
+      now.ta.value = fixed[0] + now.tail;
+      now.ta.dispatchEvent(new Event('input', { bubbles: true }));
+      dirty = true;
+      offerAiUndo(() => { now.ta.value = before; now.ta.dispatchEvent(new Event('input', { bubbles: true })); });
+    } else {
+      let skipped = 0;
+      const changed = [];
+      nodes.forEach((n, i) => {
+        if (!n.isConnected || n.nodeValue !== segments[i]) { skipped++; return; }
+        if (fixed[i] !== segments[i]) { changed.push([n, segments[i], fixed[i]]); n.nodeValue = fixed[i]; }
+      });
+      document.getElementById('c-editor').dispatchEvent(new Event('input', { bubbles: true }));
+      dirty = true;
+      if (skipped) toast(I18n.t('Some text changed meanwhile and was left as it was'), 4000);
+      else offerAiUndo(() => {
+        // Only nodes still showing the correction go back: anything typed
+        // since is the user's and stays.
+        for (const [n, was, now] of changed) if (n.isConnected && n.nodeValue === now) n.nodeValue = was;
+        document.getElementById('c-editor').dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+  }
+
+  /** The ✨ menu: the one correction that keeps formatting, then the rewrites
+   *  that don't (they say so in the preview). */
+  function openAiMenu(btn) {
+    if (aiBusy) return;
+    const r = btn.getBoundingClientRect();
+    const ui = I18n.lang?.() || state.settings.language || 'en';
+    const items = [
+      { label: '✓ Correct spelling and grammar', onClick: () => aiCorrect() },
+      { label: '↻ Rephrase', onClick: () => aiRewrite('rephrase') },
+      { label: '👔 Make it more professional', onClick: () => aiRewrite('professional') },
+      { label: '✂ Make it shorter', onClick: () => aiRewrite('shorten') },
+      { label: '🌐 Translate into English', onClick: () => aiRewrite('translate', 'English') },
+    ];
+    if (ui !== 'en' && AI_UI_LANG[ui]) {
+      items.push({ label: AI_UI_LANG[ui].label, onClick: () => aiRewrite('translate', AI_UI_LANG[ui].name) });
+    }
+    items.push({ label: '🌐 Translate into another language…', onClick: () => aiTranslateOther() });
+    openCtxMenu(items, Math.max(8, r.right - 260), r.bottom + 4);
+  }
+  // "Translate into <the interface language>", for someone who writes in
+  // English to a colleague who doesn't, or pastes in a foreign text.
+  const AI_UI_LANG = {
+    fr: { name: 'French', label: '🌐 Translate into French' },
+    de: { name: 'German', label: '🌐 Translate into German' },
+    sl: { name: 'Slovenian', label: '🌐 Translate into Slovenian' },
+  };
+
+  async function aiTranslateOther() {
+    const lang = await Dialog.prompt(I18n.t('Translate into which language?'), {
+      placeholder: I18n.t('e.g. Spanish, Italian, Portuguese'),
+    });
+    if (lang) aiRewrite('translate', lang);
+  }
+
+  /** What the user wrote, as editable pieces: in rich mode the top-level nodes
+   *  of the body that are neither the quoted original nor the signature
+   *  (above the quote, or below it with "quote above the reply"); in plain
+   *  mode the part of the textarea above the signature and the quote. */
+  function aiUserPart() {
+    if (isPlain()) {
+      const parts = aiPlainParts();
+      return { plain: true, parts, text: parts.head.trim() };
+    }
+    const ed = document.getElementById('c-editor');
+    const host = ed.querySelector(':scope > .' + BODY_CLASS) || ed;
+    const skip = '.' + QUOTE_CLASS + ', .' + SIGNATURE_WRAP;
+    const nodes = [...host.childNodes].filter((n) => !(n.nodeType === 1 && n.matches(skip)));
+    const tmp = document.createElement('div');
+    nodes.forEach((n) => tmp.appendChild(n.cloneNode(true)));
+    const text = htmlToText(tmp.innerHTML).replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    return { plain: false, host, nodes, text };
+  }
+
+  async function aiRewrite(mode, lang = '') {
+    if (aiBusy) return;
+    const part = aiUserPart();
+    if (!part.text) { toast(I18n.t('Nothing to rewrite yet')); return; }
+    const btn = document.getElementById('c-ai');
+    aiBusy = true;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = '✨ …';
+    let out;
+    try {
+      out = (await API.post('/api/ai/rewrite', { text: part.text, mode, lang })).text;
+    } catch (e) {
+      toast('AI request failed: ' + (e?.message || ''), 6000);
+      return;
+    } finally {
+      aiBusy = false;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+    const titles = {
+      rephrase: 'Rephrased', professional: 'More professional', shorten: 'Shorter', translate: 'Translation',
+    };
+    const choice = await Dialog.choose('', {
+      title: I18n.t(titles[mode]),
+      bodyHtml: `<div class="ai-preview">${esc(out)}</div>`
+        + `<div class="ai-note">${esc(I18n.t('Replaces the text you wrote. Its formatting (bold, links, colours) is not kept; the quoted message and your signature stay as they are.'))}</div>`,
+      buttons: [{ label: I18n.t('Replace'), value: 'apply', primary: true }],
+    });
+    if (choice !== 'apply') return;
+
+    const now = aiUserPart();
+    if (now.text !== part.text) { toast(I18n.t('The message changed meanwhile — try again')); return; }
+    if (now.plain) {
+      const before = now.parts.ta.value;
+      const keepEnd = now.parts.head.match(/\s*$/)[0];
+      now.parts.ta.value = out + (keepEnd || '') + now.parts.tail;
+      now.parts.ta.dispatchEvent(new Event('input', { bubbles: true }));
+      dirty = true;
+      offerAiUndo(() => { now.parts.ta.value = before; now.parts.ta.dispatchEvent(new Event('input', { bubbles: true })); });
+      return;
+    } else {
+      const frag = document.createDocumentFragment();
+      for (const line of out.split('\n')) {
+        const d = document.createElement('div');
+        if (line) d.textContent = line; else d.appendChild(document.createElement('br'));
+        frag.appendChild(d);
+      }
+      const first = now.nodes[0];
+      const added = [...frag.childNodes];
+      if (first) now.host.insertBefore(frag, first);
+      else now.host.insertBefore(frag, now.host.firstChild);
+      now.nodes.forEach((n) => n.remove());
+      document.getElementById('c-editor').dispatchEvent(new Event('input', { bubbles: true }));
+      dirty = true;
+      offerAiUndo(() => {
+        // The original nodes, formatting and all, back where the rewrite is.
+        const at = added.find((n) => n.isConnected);
+        if (!at) return;
+        now.nodes.forEach((n) => at.parentNode.insertBefore(n, at));
+        added.forEach((n) => n.remove());
+        document.getElementById('c-editor').dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+  }
+
   function init() {
     const toolbar = document.getElementById('editor-toolbar');
     // The buttons are BUILT, not written into index.html: Settings' signature
@@ -2911,6 +3159,9 @@ const Compose = (() => {
     }, true);
 
     document.getElementById('c-plain').addEventListener('change', (e) => togglePlain(e.target.checked));
+    const aiBtn = document.getElementById('c-ai');
+    syncAiButton();
+    aiBtn.addEventListener('click', () => openAiMenu(aiBtn));
     document.getElementById('btn-cc-toggle').addEventListener('click', () =>
       setCcVisible(document.querySelector('.cc-row').hidden));
 
