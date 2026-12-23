@@ -1751,7 +1751,8 @@
     "token created": "Token erstellt",
     "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Dieser KI-Dienst steht nicht auf der Liste der erlaubten Clients (Einstellungen › Administration › KI-Zugriff).",
     "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Hinter einem Reverse-Proxy setzen Sie TRUST_PROXY=1 (nie „true“, damit kann ein Aufrufer seine Adresse selbst wählen), sonst sieht jeder Aufrufer wie der Proxy aus. Das Protokoll unten zeigt die Adresse jedes Aufrufs.",
-    "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Fügen Sie sie im KI-Dienst als benutzerdefinierten Connector hinzu (in Claude: Seite Plugins › Hinzufügen › Benutzerdefinierten Connector hinzufügen). Er leitet Sie dann zur Freigabe hierher."
+    "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Fügen Sie sie im KI-Dienst als benutzerdefinierten Connector hinzu (in Claude: Seite Plugins › Hinzufügen › Benutzerdefinierten Connector hinzufügen). Er leitet Sie dann zur Freigabe hierher.",
+    "Could not save the AI access settings": "Die Einstellungen für den KI-Zugriff konnten nicht gespeichert werden"
   },
   "prefixes": [
     [

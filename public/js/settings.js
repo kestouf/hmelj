@@ -5451,6 +5451,8 @@ const Settings = (() => {
    * An assistant (a claude.ai custom connector) that may read the mailboxes
    * ticked here and prepare reply drafts in them — never send, delete, move or
    * mark. Off, and nothing exposed, until an administrator says otherwise. */
+  // Set by renderMcpCard: saves the AI access card if it was changed.
+  let mcpPendingSave = null;
   async function renderMcpCard() {
     const host = document.getElementById('mcp-card');
     if (!host) return;
@@ -5502,9 +5504,19 @@ const Settings = (() => {
         <div style="max-height:260px;overflow:auto;font-size:12px">${logRows.map((l) => `<div>${esc(when(l.at))} · ${esc(kindLabel[l.kind] || l.kind)}${l.tool ? ' · <code>' + esc(l.tool) + '</code>' : ''}${l.account ? ' · ' + esc(l.account) : ''}${l.client ? ' · ' + esc(l.client) : ''}${l.ok === false ? ' · ⚠️ ' + esc(l.error || '') : ''}${l.ip ? ' · ' + esc(l.ip) : ''}</div>`).join('') || esc(I18n.t('Nothing yet.'))}</div></details>`;
     host.querySelector('#mcp-copy').addEventListener('click', () => { navigator.clipboard?.writeText(url).then(() => toast(I18n.t('Copied') + ' ✓')).catch(() => {}); });
     host.querySelector('#mcp-anthropic').addEventListener('click', () => { host.querySelector('#mcp-ips').value = v.anthropicRanges.join('\n'); });
-    host.querySelector('#mcp-save').addEventListener('click', async () => {
-      try {
-        await API.adminSaveMcp({
+    // The footer Save saves every tab (see saveSettings), so it must carry
+    // what was changed here too, not only this card's own button.
+    let dirty = false;
+    const dirtyGrants = new Set();
+    host.querySelectorAll('input, textarea').forEach((el) => {
+      if (el.closest('#mcp-tout') || el.id === 'mcp-tlabel') return;
+      el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+        const g = el.closest('[data-mcpg]');
+        if (g) dirtyGrants.add(g); else dirty = true;
+      });
+    });
+    const saveGrant = (card) => API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value));
+    const saveCard = () => API.adminSaveMcp({
           enabled: host.querySelector('#mcp-enabled').checked,
           allowDrafts: host.querySelector('#mcp-drafts').checked,
           presets: [...host.querySelectorAll('.mcp-preset:checked')].map((i) => i.value),
@@ -5514,6 +5526,14 @@ const Settings = (() => {
           ipFilter: host.querySelector('#mcp-ipf').checked,
           ipAllowlist: host.querySelector('#mcp-ips').value.split(/[\s,]+/).filter(Boolean),
         });
+    mcpPendingSave = async () => {
+      if (dirty) { await saveCard(); dirty = false; }
+      for (const g of dirtyGrants) { await saveGrant(g); dirtyGrants.delete(g); }
+    };
+    host.querySelector('#mcp-save').addEventListener('click', async () => {
+      try {
+        await saveCard();
+        dirty = false;
         toast(I18n.t('Saved') + ' ✓');
         renderMcpCard();
       } catch (e) { toast(e.message); }
@@ -5521,7 +5541,8 @@ const Settings = (() => {
     host.querySelectorAll('.mcp-gsave').forEach((b) => b.addEventListener('click', async () => {
       const card = b.closest('[data-mcpg]');
       try {
-        await API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value));
+        await saveGrant(card);
+        dirtyGrants.delete(card);
         toast(I18n.t('Saved') + ' ✓');
       } catch (e) { toast(e.message); }
     }));
@@ -6417,6 +6438,7 @@ const Settings = (() => {
    * Folders once, and the next plain open is still Folders. */
   async function open(startTab) {
     draft = { ...state.settings };
+    mcpPendingSave = null; // nothing pending from an earlier visit
     identities = structuredClone(state.identities);
     filters = await API.filters();
     subjectRules = await API.subjectRules();
@@ -6544,6 +6566,11 @@ const Settings = (() => {
       // below, which is what makes a rename or reorder show without a reload.
     } catch (e) {
       toast(I18n.t('Could not save the saved searches') + ': ' + e.message, 5000);
+    }
+    try {
+      await mcpPendingSave?.();
+    } catch (e) {
+      toast(I18n.t('Could not save the AI access settings') + ': ' + e.message, 5000);
     }
     try {
       // Compose is told directly, so the 📋 button appears or disappears
