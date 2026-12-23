@@ -24,6 +24,7 @@ set when the release is tagged — entries are never given one in advance.
 ### Fixed: a new account's signature appeared as "--", "--", then the name — the starting signature already carries the "-- " line and the composer added a second; one is now added only when the signature has none
 
 ### Fixed: attachment sizes read "3072 KB" for a 3 MB file and "0 KB" for a small one — they now read B / KB / MB like the rest of the app
+### Fixed: tapping a new-mail notification on a phone often opened the app on the inbox instead of that mail — the tap now waits for the app to finish starting, and survives a background app that was frozen or reloaded (the service worker leaves the tap for the page to pick up); in the unified inbox the mail opens there rather than switching account
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

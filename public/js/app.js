@@ -4976,6 +4976,10 @@ async function disableNotifications() {
   state.settings = await saveServerSettings({ desktopNotifications: false }).catch(() => state.settings);
 }
 
+/** Resolved once boot() has loaded what opening a message needs. */
+let bootResolve;
+const bootReady = new Promise((r) => { bootResolve = r; });
+
 /** Messages from sw.js — see its 'push' and 'notificationclick' handlers. */
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
@@ -5000,11 +5004,54 @@ if ('serviceWorker' in navigator) {
  * msgUid= boot-time deep link (a fresh window opened because no existing
  * Hmelj tab was found to postMessage into instead — see sw.js). */
 async function openMessageDeepLink(accountId, folder, uid) {
-  if (!accountId || !folder || uid === undefined) return;
-  if (state.currentAccount !== accountId) await switchAccount(accountId);
+  if (!accountId || !folder || uid === undefined || uid === null || uid === '') return;
+  // A tap that started the app — or woke a phone's frozen tab — lands while
+  // boot() is still loading accounts and the first list. Opening then lost
+  // the message: the account switch found no accounts yet, or boot's own
+  // first folder load closed what had just been opened. Wait for it.
+  await bootReady;
+  uid = Number.isFinite(+uid) ? +uid : uid; // from a URL it is a string
+  // The same tap reaching us twice (the message from sw.js and the pending
+  // tap it also leaves behind for a frozen page) opens once.
+  const key = `${accountId}|${folder}|${uid}`;
+  if (lastDeepLink.key === key && Date.now() - lastDeepLink.at < 5000) return;
+  lastDeepLink = { key, at: Date.now() };
+  clearPendingTap();
+  // The unified inbox already shows every account: open it there rather than
+  // leaving the view the user chose.
+  if (state.currentAccount !== accountId && state.currentAccount !== 'all') await switchAccount(accountId);
   window.focus();
   openMessage({ uid, folder, account: { id: accountId }, seen: false });
 }
+let lastDeepLink = { key: '', at: 0 };
+
+/* A notification tap the service worker could not be sure of delivering.
+ *
+ * On a phone the app in the background is often frozen, or discarded and
+ * reloaded when brought back: the message sw.js posts to it goes nowhere, and
+ * the app came up on the inbox instead of the mail that was tapped. sw.js
+ * therefore also writes the tap here (Cache Storage, which both sides can
+ * reach) and the page picks it up once it is running and visible. Kept for two
+ * minutes at most — an old one is a tap the user has long moved on from. */
+const PENDING_TAP_CACHE = 'hmelj-pending-tap', PENDING_TAP_URL = '/__pending-tap';
+async function takePendingTap() {
+  try {
+    if (!('caches' in window)) return;
+    const c = await caches.open(PENDING_TAP_CACHE);
+    const r = await c.match(PENDING_TAP_URL);
+    if (!r) return;
+    await c.delete(PENDING_TAP_URL);
+    const d = await r.json();
+    if (!d || Date.now() - (d.at || 0) > 2 * 60 * 1000) return;
+    if (d.kind === 'calendar') { await bootReady; openFolder(CALENDAR_FOLDER); return; }
+    if (d.kind === 'followup') { await bootReady; openFolder(FOLLOWUP_FOLDER); return; }
+    openMessageDeepLink(d.accountId, d.folder, d.uid);
+  } catch { /* no Cache Storage here (plain-http LAN address) — the message path still works */ }
+}
+function clearPendingTap() {
+  try { if ('caches' in window) caches.open(PENDING_TAP_CACHE).then((c) => c.delete(PENDING_TAP_URL)).catch(() => {}); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) takePendingTap(); });
 
 /** Resolve a message's own folder + account (unified view) and hand both to fn explicitly
  * — no shared-state mutation, so no risk of racing a concurrent account switch. */
@@ -8758,6 +8805,10 @@ async function boot() {
   // registration asks which subscriptions the server still holds), and with no
   // connection they throw. Nothing after this point is worth failing the whole
   // boot for — least of all offline, where the app is already up and usable.
+  // Everything a tapped notification needs is loaded: accounts, folders, the
+  // first list. See openMessageDeepLink.
+  bootResolve();
+  takePendingTap();
   await ensurePushRegistered().catch(() => { /* offline, or logged out — the next visibility change tries again */ });
   maybePromptNotifications();
   checkAndroidHealth();
@@ -8933,6 +8984,7 @@ if (new URLSearchParams(location.search).get('compose')) {
 }
 
 boot().catch((e) => {
+  bootResolve(); // nothing should wait forever on a boot that failed
   // #app is revealed as soon as a session is known, so its being visible means
   // the mail UI is up and working and whatever failed was one of boot's late,
   // optional steps. Covering a usable mail client with a full-screen "no

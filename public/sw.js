@@ -111,7 +111,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'hmelj-pending-tap').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -392,12 +392,28 @@ async function refreshBadgeFromServer() {
  * msgAccount/msgFolder/msgUid handling at the bottom of app.js). This is
  * the default tap behavior, and — on platforms without action-button
  * support (notably iOS Safari) — the ONLY behavior. */
+/** Leave the tap where the page will find it (app.js#takePendingTap). A
+ *  phone's background app is often frozen or discarded: the postMessage below
+ *  then goes nowhere and the app came up on the inbox, not on the mail that
+ *  was tapped. The page clears this as soon as it has opened the message. */
+async function savePendingTap(data) {
+  try {
+    const c = await caches.open('hmelj-pending-tap');
+    await c.put('/__pending-tap', new Response(JSON.stringify({ ...data, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
+  } catch { /* best effort */ }
+}
+
 async function openOrFocusMessage(accountId, folder, uid) {
+  if (accountId && folder && uid !== undefined) await savePendingTap({ accountId, folder, uid });
   const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const target = clientsList[0];
+  // The installed app's own window rather than a browser tab of the same
+  // site, when both are open; then one that is visible; then any.
+  const target = clientsList.find((c) => c.frameType === 'top-level' && c.visibilityState === 'visible') || clientsList[0];
   if (target) {
+    // Focus first: it is what wakes a frozen page so the message is heard.
+    try { await target.focus(); } catch { /* focus needs the click's user activation — we have it */ }
     target.postMessage({ type: 'hmelj-open-message', accountId, folder, uid });
-    return target.focus();
+    return;
   }
   const params = new URLSearchParams();
   if (accountId) params.set('msgAccount', accountId);
