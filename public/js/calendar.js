@@ -408,14 +408,62 @@ const Calendar = (() => {
       b.addEventListener('click', (e) => { e.stopPropagation(); openEvent(b.dataset.event); });
     }
     for (const b of body().querySelectorAll('.cal-more, .cal-daycol-head')) {
-      b.addEventListener('click', () => { anchor = new Date(b.dataset.day + 'T12:00:00'); setView('day'); });
+      b.addEventListener('click', (e) => { e.stopPropagation(); anchor = new Date(b.dataset.day + 'T12:00:00'); setView('day'); });
     }
     // On a phone the month grid shows dots, so the cell itself is the way in.
     if (isNarrow() && view === 'month') {
       for (const c of body().querySelectorAll('.cal-cell')) {
         c.addEventListener('click', () => { anchor = new Date(c.dataset.day + 'T12:00:00'); setView('day'); });
       }
+    } else {
+      // Clicking the empty part of a day is "a new event here", as in every
+      // calendar: a month cell gives that day, a time column gives the half
+      // hour under the pointer, the all-day band gives an all-day event.
+      // Events, "+N more" and the day headings stop their own clicks above.
+      for (const c of body().querySelectorAll('.cal-cell')) {
+        c.addEventListener('click', () => newEventOn(c.dataset.day));
+      }
+      for (const c of body().querySelectorAll('.cal-daycol')) {
+        c.addEventListener('click', (e) => {
+          if (e.target !== c) return; // an event block, or the now-line
+          const frac = Math.min(Math.max(e.offsetY / c.clientHeight, 0), 0.999);
+          newEventOn(c.dataset.day, Math.floor(frac * 48) * 30);
+        });
+      }
+      body().querySelectorAll('.cal-allday-cell').forEach((c, i) => {
+        c.addEventListener('click', (e) => {
+          if (e.target !== c) return;
+          const day = body().querySelectorAll('.cal-daycol')[i]?.dataset.day;
+          if (day) newEventOn(day, null, { allDay: true });
+        });
+      });
     }
+  }
+
+  /**
+   * A new event on `dayKey`, prefilled: at `minutes` past midnight when the
+   * click said when (a time column), otherwise at the next half hour if that
+   * day is today and 09:00 if it is not — the same rule as the + button.
+   */
+  function newEventOn(dayKey, minutes = null, { allDay = false } = {}) {
+    const day = new Date(dayKey + 'T00:00:00');
+    if (Number.isNaN(day.getTime())) return;
+    const dayStart = day.getTime();
+    if (allDay) {
+      editEvent(null, { allDay: true, start: dayStart, end: addDays(day, 1).getTime() });
+      return;
+    }
+    let start;
+    if (minutes != null) {
+      start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60).getTime();
+    } else if (dayKey === dayKeyOf(new Date())) {
+      start = Math.ceil(Date.now() / 1800000) * 1800000;
+      // Late in the evening "the next half hour" is tomorrow; keep it on the day clicked.
+      if (dayKeyOf(new Date(start)) !== dayKey) start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 0).getTime();
+    } else {
+      start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0).getTime();
+    }
+    editEvent(null, { start, end: start + 3600000 });
   }
 
   /* ---------- one event ---------- */
