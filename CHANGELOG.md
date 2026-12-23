@@ -13,6 +13,7 @@ set when the release is tagged — entries are never given one in advance.
 ### Ctrl+A selects every message in the list instead of the whole page's text (still selects text inside an open message or a text field)
 ### Pull to refresh on a phone refreshes the message list instead of reloading the whole app
 ### Empty the Trash automatically: per account, mail is permanently deleted once it has been in the Trash for N days (counted from when it landed there, not from its date). Off by default; IMAP accounts
+### Fixed: big Google calendars and address books only ever synced their first ~250 items — Google pages its sync answer (507 on the collection) and only the first page was read. Collections synced before this fix are re-read in full once, by themselves
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

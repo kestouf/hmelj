@@ -86,26 +86,70 @@ function isExpiredToken(e) {
   return e?.status === 403 && /valid-sync-token/i.test(String(e.responseBody || ''));
 }
 
+/** Pages followed in one sync-collection run before giving up for this pass.
+ *  Google pages at roughly 250 items, so this covers some 50 000 — far past any
+ *  calendar or address book, and still a bound on a server that never stops
+ *  saying "there is more". What was gathered is kept, and the token it ends on
+ *  carries the next run on from there. */
+const MAX_SYNC_PAGES = 200;
+
+/**
+ * Tokens this version stores are marked, so an older one can be recognised.
+ *
+ * Before paging was followed, a server that truncated its FIRST answer (Google
+ * does, at ~250 items) left a collection holding one page, a token from the
+ * middle of the listing, and a ctag that then matched on every poll — so the
+ * rest was never asked for, and nothing ever said so. A stored token without
+ * the mark may be one of those; the one cure that does not depend on knowing
+ * which is to read the collection again from scratch, once. The mark is
+ * stripped before a token goes back to the server.
+ */
+const TOKEN_MARK = 'paged:';
+const unmark = (t) => (String(t || '').startsWith(TOKEN_MARK) ? String(t).slice(TOKEN_MARK.length) : '');
+const mark = (t) => (t ? TOKEN_MARK + t : '');
+
 async function syncCollectionReport(client, url, token) {
-  const body = `<?xml version="1.0" encoding="utf-8"?>
+  const body = (t) => `<?xml version="1.0" encoding="utf-8"?>
 <sync-collection xmlns="DAV:">
-  <sync-token>${xmlEscape(token || '')}</sync-token>
+  <sync-token>${xmlEscape(t || '')}</sync-token>
   <sync-level>1</sync-level>
   <prop><getetag/></prop>
 </sync-collection>`;
-  const { rows, syncToken } = await client.report(url, body, 1);
+  // href → {etag} for a change, null for a deletion. A later page wins: an
+  // item can change, or go, between two pages of the same run.
+  const seen = new Map();
+  let next = token || '';
+  let pages = 0;
+  for (;;) {
+    const { rows, syncToken } = await client.report(url, body(next), 1);
+    pages++;
+    let truncated = false;
+    for (const r of rows) {
+      // RFC 6578 §3.6: "507 Insufficient Storage" on the collection itself means
+      // the answer was cut short and the token that came with it continues it.
+      // Not an item, and certainly not a deletion.
+      if (r.status === 507) { truncated = true; continue; }
+      // A response with a 404 status and no propstat is a deletion. This is the
+      // only signal in either protocol that says an item is GONE as opposed to
+      // simply not matching a query, which is why sync-collection is worth
+      // preferring wherever it exists.
+      if (r.status === 404 || r.status === 410) { seen.set(r.href, null); continue; }
+      const etag = normalizeEtag(textOf(r.props?.getetag));
+      if (etag) seen.set(r.href, { etag });
+    }
+    const progressed = syncToken && syncToken !== next;
+    if (syncToken) next = syncToken;
+    if (!truncated || !progressed) break;
+    if (pages >= MAX_SYNC_PAGES) {
+      slog.warn(`${url}: still truncated after ${pages} pages — continuing on the next run`);
+      break;
+    }
+  }
+  if (pages > 1) slog.info(`${url}: sync-collection answered in ${pages} pages (${seen.size} items)`);
   const changed = [];
   const removed = [];
-  for (const r of rows) {
-    // A response with a 404 status and no propstat is a deletion. This is the
-    // only signal in either protocol that says an item is GONE as opposed to
-    // simply not matching a query, which is why sync-collection is worth
-    // preferring wherever it exists.
-    if (r.status === 404 || r.status === 410) { removed.push(r.href); continue; }
-    const etag = normalizeEtag(textOf(r.props?.getetag));
-    if (etag) changed.push({ href: r.href, etag });
-  }
-  return { changed, removed, syncToken };
+  for (const [href, v] of seen) (v ? changed.push({ href, etag: v.etag }) : removed.push(href));
+  return { changed, removed, syncToken: next };
 }
 
 /**
@@ -125,13 +169,22 @@ export async function syncCollection(client, {
   url, kind = 'carddav', syncToken = '', ctag = '', known = new Map(), force = false,
 } = {}) {
   const head = await readCtag(client, url);
+  // A token from before paging was followed is not trusted — see TOKEN_MARK.
+  // Dropping it makes this run a full re-read, which is what repairs a
+  // collection that was left holding only its first page.
+  const stored = syncToken;
+  syncToken = unmark(stored);
+  if (stored && !syncToken) {
+    slog.info(`${url}: re-reading in full once, to pick up anything an earlier unpaged sync missed`);
+    force = true;
+  }
 
   // The cheap gate. Only trusted when we have BOTH a previous ctag and a
   // previous token/listing to be consistent with — a ctag that matches but no
   // token means the last run never completed, and skipping would strand the
   // collection empty forever.
   if (!force && ctag && head.ctag && head.ctag === ctag && (syncToken || known.size)) {
-    return { changed: [], removed: [], syncToken, ctag, method: 'ctag', full: false, unchanged: true };
+    return { changed: [], removed: [], syncToken: stored, ctag, method: 'ctag', full: false, unchanged: true };
   }
 
   if (syncToken) {
@@ -141,7 +194,7 @@ export async function syncCollection(client, {
       // no way to continue incrementally; keep the ctag so the gate above still
       // works, and the next run starts a fresh token.
       return {
-        ...r, ctag: head.ctag, method: 'sync-collection', full: false, unchanged: !r.changed.length && !r.removed.length,
+        ...r, syncToken: mark(r.syncToken), ctag: head.ctag, method: 'sync-collection', full: false, unchanged: !r.changed.length && !r.removed.length,
       };
     } catch (e) {
       if (!isExpiredToken(e)) throw e;
@@ -158,7 +211,7 @@ export async function syncCollection(client, {
       if (r.syncToken) {
         // An initial sync-collection returns every item, so this IS the full
         // truth — the caller must drop anything it holds that is not here.
-        return { ...r, ctag: head.ctag, method: 'sync-collection', full: true, unchanged: false };
+        return { ...r, syncToken: mark(r.syncToken), ctag: head.ctag, method: 'sync-collection', full: true, unchanged: false };
       }
     } catch (e) {
       if (!isExpiredToken(e)) slog.debug(`${url}: no sync-collection support (${e.message}) — falling back to ETag comparison`);
@@ -178,7 +231,7 @@ export async function syncCollection(client, {
   // differs; a caller that also swept everything absent from `changed` would
   // delete every unchanged contact in the book on the first quiet poll.
   return {
-    changed, removed, syncToken: head.syncToken || '', ctag: head.ctag,
+    changed, removed, syncToken: mark(head.syncToken || ''), ctag: head.ctag,
     method: 'etag-diff', full: false, unchanged: !changed.length && !removed.length,
   };
 }
@@ -226,9 +279,9 @@ export async function fetchAll(client, url, kind) {
   const listing = await listEtags(client, url);
   const { items, failed } = await fetchItems(client, url, kind, [...listing.keys()]);
   const head = await readCtag(client, url);
-  return { items, failed, ctag: head.ctag, syncToken: head.syncToken };
+  return { items, failed, ctag: head.ctag, syncToken: mark(head.syncToken) };
 }
 
 /** Exported for the test suite, which drives the two paths against a mock
  *  server and needs to assert which one ran. */
-export const _internals = { listEtags, isExpiredToken, statusCode, asArray };
+export const _internals = { listEtags, isExpiredToken, statusCode, asArray, mark, unmark };
