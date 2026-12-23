@@ -277,7 +277,12 @@ const Compose = (() => {
    * account is open, else the last specific account visited (relevant when
    * composing from "All inboxes"), else the global default identity. */
   function defaultIdentityId() {
-    const acctId = state.currentAccount && state.currentAccount !== 'all' ? state.currentAccount : state.lastAccount;
+    const inAccount = state.currentAccount && state.currentAccount !== 'all';
+    // In the unified view a chosen default account wins over "the one looked
+    // at last", which changes with every click and made the From line a guess.
+    const chosen = state.settings?.defaultComposeAccount;
+    const chosenOk = chosen && (state.accounts || []).some((a) => a.id === chosen && !a.disabled);
+    const acctId = inAccount ? state.currentAccount : (chosenOk ? chosen : state.lastAccount);
     const forAcct = acctId && identityForAccount(acctId);
     return (forAcct || identities.find((i) => i.default) || identities[0])?.id;
   }

@@ -1778,7 +1778,10 @@
     "Marked as unread": "Označeno kot neprebrano",
     "Subject (optional)": "Zadeva (neobvezno)",
     "Fields filled in when a template is inserted, in its subject or text:": "Polja, ki se izpolnijo ob vstavljanju predloge, v zadevi ali besedilu:",
-    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Polje brez vrednosti (še ni prejemnika) ostane, kot je zapisano, da ga opazite."
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Polje brez vrednosti (še ni prejemnika) ostane, kot je zapisano, da ga opazite.",
+    "New message from “All accounts”": "Novo sporočilo iz »Vsi računi«",
+    "The account I looked at last": "Račun, ki sem ga nazadnje gledal",
+    "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to.": "Račun, iz katerega se pošlje novo sporočilo, ko ga pišete v združenem pogledu. V pogledu posameznega računa je novo sporočilo vedno iz tega računa, odgovor pa vedno odide iz računa, na katerega je prišlo sporočilo."
   },
   "prefixes": [
     [

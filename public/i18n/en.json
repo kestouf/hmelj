@@ -1778,7 +1778,10 @@
     "Marked as unread": "Marked as unread",
     "Subject (optional)": "Subject (optional)",
     "Fields filled in when a template is inserted, in its subject or text:": "Fields filled in when a template is inserted, in its subject or text:",
-    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "A field with nothing to fill it (no recipient yet) is left as written, so you can see it."
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.",
+    "New message from “All accounts”": "New message from “All accounts”",
+    "The account I looked at last": "The account I looked at last",
+    "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to.": "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to."
   },
   "prefixes": [
     [

@@ -117,6 +117,11 @@ export const DEFAULT_SETTINGS = {
   autoMarkReadDelay: 2, // seconds
   readingPane: 'right', // right | bottom | window | off
   composeFormat: 'html', // html | plain
+  // Which account a new message starts from in the unified view ("All
+  // accounts"), where there is no current one to go by. '' keeps the old
+  // behaviour: the account looked at last. Ignored inside an account's own
+  // view, and for replies (they answer from the account the mail came to).
+  defaultComposeAccount: '',
   composeFont: 'system-ui', // default font for the rich composer (Settings > Compose). One of compose.js's FONTS — SPECIFIC named faces, not the generic keywords uiFont/messageFont use: this one is written into mail somebody else's client renders. 'system-ui' means no font-family at all, i.e. the reader's own default.
   // Address-book upkeep, both opt-out — see server/contacts.js for why they are
   // deliberately asymmetric (sending adds someone, receiving only ever fills in

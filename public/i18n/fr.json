@@ -1778,7 +1778,10 @@
     "Marked as unread": "Marqué comme non lu",
     "Subject (optional)": "Objet (facultatif)",
     "Fields filled in when a template is inserted, in its subject or text:": "Champs remplis à l'insertion d'un modèle, dans son objet ou son texte :",
-    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Un champ sans valeur (pas encore de destinataire) reste tel quel, pour que vous le voyiez."
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Un champ sans valeur (pas encore de destinataire) reste tel quel, pour que vous le voyiez.",
+    "New message from “All accounts”": "Nouveau message depuis « Toutes les boîtes »",
+    "The account I looked at last": "Le dernier compte consulté",
+    "The account a new message is sent from when you write it from the unified view. Inside an account's own view the new message is always from that account, and a reply always goes out from the account the mail came to.": "Le compte d'où part un nouveau message écrit depuis la vue unifiée. Dans la vue d'un compte, le nouveau message part toujours de ce compte, et une réponse part toujours du compte qui a reçu le mail."
   },
   "prefixes": [
     [
