@@ -1774,7 +1774,8 @@
     "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.": "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.",
     "Pick the Trash folder first": "Pick the Trash folder first",
     "Trash emptied of mail older than": "Trash emptied of mail older than",
-    "Trash kept forever": "Trash kept forever"
+    "Trash kept forever": "Trash kept forever",
+    "Marked as unread": "Marked as unread"
   },
   "prefixes": [
     [

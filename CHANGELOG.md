@@ -16,6 +16,7 @@ set when the release is tagged — entries are never given one in advance.
 ### Fixed: big Google calendars and address books only ever synced their first ~250 items — Google pages its sync answer (507 on the collection) and only the first page was read. Collections synced before this fix are re-read in full once, by themselves
 ### Calendar: click an empty spot to create an event there — a month cell gives that day, a time column the half hour under the pointer, the all-day band an all-day event
 ### On a phone, a long press on a message selects it and enters selection mode (as in Gmail); a long press once selecting opens the quick-actions menu. Android Chrome no longer opens that menu on top of the press
+### "Mark as unread" button on an open message, next to Reply — on a phone it also goes back to the list, as Gmail does
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

@@ -7142,6 +7142,7 @@ function messageActionsHtml(unsubBanner = '') {
     <div class="mv-actions-left">${unsubBanner}</div>
     <div class="mv-actions-btns">
       ${state.session?.ai && state.settings.aiTools !== false ? `<button class="icon-btn mv-act mv-act-ai" title="${escAttr(I18n.t('Summarise with AI'))}" aria-label="${escAttr(I18n.t('Summarise with AI'))}">✨</button>` : ''}
+      ${act('mv-act-unread', 'unread', 'Mark as unread')}
       ${act('mv-act-reply', 'reply', 'Reply')}
       ${act('mv-act-replyall', 'reply-all', 'Reply all')}
       ${act('mv-act-forward', 'forward', 'Forward')}
@@ -7441,6 +7442,15 @@ function buildMessageCard(msg, listEntry, { collapsed = null, inThread = false }
   $('.mv-act-replyall', card).addEventListener('click', () => Compose.reply(msg, true));
   $('.mv-act-forward', card).addEventListener('click', () => Compose.forward(msg, msg.__folder));
   $('.mv-act-delete', card).addEventListener('click', () => quickDelete(listEntry));
+  // "Keep this for later": unread again, and — on a phone, where the message
+  // fills the screen — straight back to the list, as Gmail does. Its pending
+  // auto mark-read is cancelled first, or it would undo this a second later.
+  $('.mv-act-unread', card).addEventListener('click', async () => {
+    clearMarkReadTimers();
+    if (listEntry?.seen) await mvToggleRead();
+    if (isMobileViewport()) closeMessage();
+    else toast(I18n.t('Marked as unread'));
+  });
   $('.mv-more', card).addEventListener('click', (e) => {
     e.stopPropagation();
     const r = e.currentTarget.getBoundingClientRect();
