@@ -3198,6 +3198,7 @@ body.no-accounts #folder-list li:not([data-path="__CALENDAR__"]) { display: none
 @media (max-width: 900px) { #btn-cal-menu { display: inline-flex; } }
 
 .cal-body { flex: 1; min-height: 0; overflow: auto; }
+body.cal-dragging, body.cal-dragging * { user-select: none !important; cursor: grabbing !important; }
 .cal-loading { padding: 24px; color: var(--text-dim); text-align: center; }
 
 .cal-empty { padding: 48px 24px; text-align: center; color: var(--text-dim); }
@@ -3328,7 +3329,9 @@ body.no-accounts #folder-list li:not([data-path="__CALENDAR__"]) { display: none
 }
 .cal-daycol-head:first-child { border-left: 0; }
 .cal-daycol-dow { font-size: calc(10px * var(--ui-scale)); text-transform: uppercase; letter-spacing: .04em; }
-.cal-daycol-num { font-size: calc(16px * var(--ui-scale)); color: var(--text); }
+.cal-daycol-num { font-size: calc(16px * var(--ui-scale)); color: var(--text); line-height: 26px; }
+/* Every day number as tall as today's pill, so the page holding today is no
+   taller than the ones swiped in beside it. */
 .cal-daycol-head.today .cal-daycol-num {
   background: var(--accent);
   color: #fff;
@@ -3554,6 +3557,13 @@ body.no-accounts #folder-list li:not([data-path="__CALENDAR__"]) { display: none
      exactly the screens that need it. */
   .cal-bar { padding: 6px 8px; padding-top: calc(6px + var(--sat)); gap: 4px; }
   .cal-views button { padding: 4px 7px; }
+  /* Swiping pages here, so the arrows go and the title takes their room —
+     and never wraps: a long one (29 déc. – 1 janv. 2027) used to drop onto a
+     line of its own and push the whole grid down, a shorter one brought it
+     back up, and paging made the calendar jump. */
+  #cal-prev, #cal-next { display: none; }
+  .cal-period { flex: 1 1 0; min-width: 40%; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .cal-bar .spacer { display: none; }
   /* The week view draws THREE day columns here rather than seven — decided in
      calendar.js#weekDays, not in CSS. Scrolling seven columns sideways instead
      was the obvious alternative and is worse: the day header and the grid are
