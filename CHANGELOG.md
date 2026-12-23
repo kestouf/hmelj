@@ -17,6 +17,7 @@ set when the release is tagged — entries are never given one in advance.
 ### Calendar: click an empty spot to create an event there — a month cell gives that day, a time column the half hour under the pointer, the all-day band an all-day event
 ### On a phone, a long press on a message selects it and enters selection mode (as in Gmail); a long press once selecting opens the quick-actions menu. Android Chrome no longer opens that menu on top of the press
 ### "Mark as unread" button on an open message, next to Reply — on a phone it also goes back to the list, as Gmail does
+### Fixed: on a phone, a message wider than the screen could widen the whole reading pane, cutting off the header and the action buttons; it now scrolls inside its own frame
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
