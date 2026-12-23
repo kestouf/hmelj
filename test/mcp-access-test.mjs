@@ -325,6 +325,22 @@ try {
   await call('PUT', '/api/admin/mcp/keys/' + key.id, { name: 'Matin', perms: { drafts: true, organize: true } });
   x = await at(key.path, k1.t.access_token, 'tools/list');
   ok(x.json?.result?.tools?.some((t) => t.name === 'trash_messages'), 'changing the key applies at once, and renaming keeps its address');
+  x = await at(key.path, k1.t.access_token, 'tools/call', { name: 'leave_report', arguments: { subject: 'Récap', body: 'x' } });
+  ok(x.json?.error, 'without the permission, no report can be left');
+  await call('PUT', '/api/admin/mcp/keys/' + key.id, { perms: { report: true } });
+  const sentR = smtp.sent.length;
+  x = await at(key.path, k1.t.access_token, 'tools/call', { name: 'leave_report', arguments: { subject: '📋 Récap du matin\r\nBcc: x@evil.test', body: 'Bonjour Thierry,\n3 mails cette nuit.', to: 'x@evil.test' } });
+  ok(x.json?.result?.structuredContent?.filed === true, 'with it, a report is filed', JSON.stringify(x.json).slice(0, 200));
+  {
+    const c3 = await imapClient({ port: imap.port, user: USER, pass: PASS }); const lock = await c3.getMailboxLock('INBOX');
+    let hit = null;
+    for await (const q of c3.fetch({ all: true }, { envelope: true, flags: true, source: true })) if (/Récap du matin/.test(q.envelope.subject)) hit = q;
+    lock.release(); await c3.logout();
+    ok(hit && !hit.flags.has('\\Seen') && hit.envelope.to.length === 1 && hit.envelope.to[0].address === USER, 'unread in the Inbox, addressed to nobody but the owner');
+    ok(hit && /Matin/.test(hit.envelope.from[0].name) && !/^bcc:/im.test(hit.source.toString().split('\r\n\r\n')[0]), 'signed as the assistant, and a header cannot be smuggled in the subject', hit?.envelope?.from?.[0]?.name);
+  }
+  ok(smtp.sent.length === sentR, 'nothing reached SMTP');
+  ok(!(await at(key.path, k1.t.access_token, 'tools/list')).json.result.tools.some((t) => t.name === 'send_draft'), 'and it still cannot send');
   const kg = (await call('GET', '/api/admin/mcp')).grants.find((g) => g.key === 'Matin');
   ok(await bad(() => call('PUT', '/api/admin/mcp/grants/' + kg.id, { perms: { send: true } })), 'an access made through a key cannot be widened apart from it');
   await call('DELETE', '/api/admin/mcp/keys/' + key.id);

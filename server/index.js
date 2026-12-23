@@ -644,6 +644,11 @@ mcpAccess.setDeps({
     return r;
   },
   sendDraft: sendPreparedDraft,
+  fileReport: async (raw) => {
+    const r = await imap.appendMessage('INBOX', raw, []);
+    events.broadcastForAccount(currentUser().userKey, currentUserAccountId());
+    return r;
+  },
   notify: (user, { title, body }) => push.sendPushToUser(userKey(user.username), {
     title, body, icon: '/icons/icon-192.png', tag: `hmelj-ai-sent-${Date.now()}`, data: {},
   }).catch(() => {}),

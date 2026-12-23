@@ -1770,7 +1770,8 @@
     "access revoked (token used twice)": "Zugriff widerrufen (Token zweimal verwendet)",
     "Delete this key? What is connected with it loses its access at once.": "Diesen Schlüssel löschen? Was damit verbunden ist, verliert sofort den Zugriff.",
     "Give the key a name.": "Geben Sie dem Schlüssel einen Namen.",
-    "You already have a key with that name.": "Sie haben bereits einen Schlüssel mit diesem Namen."
+    "You already have a key with that name.": "Sie haben bereits einen Schlüssel mit diesem Namen.",
+    "Leave a report in the inbox (filed there, never sent to anyone)": "Einen Bericht in den Posteingang legen (direkt abgelegt, nie an jemanden gesendet)"
   },
   "prefixes": [
     [

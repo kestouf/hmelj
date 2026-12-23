@@ -5466,11 +5466,11 @@ const Settings = (() => {
     const boxList = (cls, ticked) => own.length
       ? own.map((a) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="${cls}" value="${escAttr(a.id)}" ${ticked.includes(a.id) ? 'checked' : ''}> ${esc(a.label)} &lt;${esc(a.email)}&gt;</label>`).join('')
       : esc(I18n.t('No mail account yet.'));
-    const permList = (cls, perms) => [['drafts', I18n.t('Prepare reply drafts')], ['organize', I18n.t('Organise: move, archive, mark, star, put in the Trash (recoverable)')], ['send', I18n.t('Send a draft it prepared, after you confirm it in the AI service')]]
+    const permList = (cls, perms) => [['drafts', I18n.t('Prepare reply drafts')], ['organize', I18n.t('Organise: move, archive, mark, star, put in the Trash (recoverable)')], ['report', I18n.t('Leave a report in the inbox (filed there, never sent to anyone)')], ['send', I18n.t('Send a draft it prepared, after you confirm it in the AI service')]]
       .map(([k, label]) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="${cls}" value="${k}" ${perms?.[k] ? 'checked' : ''}> ${esc(label)}</label>`).join('');
     const permsFrom = (card, cls) => {
       const on = new Set([...card.querySelectorAll(`.${cls}:checked`)].map((i) => i.value));
-      return { drafts: on.has('drafts') || on.has('send'), organize: on.has('organize'), send: on.has('send') };
+      return { drafts: on.has('drafts') || on.has('send'), organize: on.has('organize'), report: on.has('report'), send: on.has('send') };
     };
     // One key, or the blank form that makes one (k is null).
     const keyCard = (k) => `<div class="card" data-mcpk="${escAttr(k?.id || '')}">

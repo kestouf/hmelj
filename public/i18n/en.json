@@ -1770,7 +1770,8 @@
     "access revoked (token used twice)": "access revoked (token used twice)",
     "Delete this key? What is connected with it loses its access at once.": "Delete this key? What is connected with it loses its access at once.",
     "Give the key a name.": "Give the key a name.",
-    "You already have a key with that name.": "You already have a key with that name."
+    "You already have a key with that name.": "You already have a key with that name.",
+    "Leave a report in the inbox (filed there, never sent to anyone)": "Leave a report in the inbox (filed there, never sent to anyone)"
   },
   "prefixes": [
     [

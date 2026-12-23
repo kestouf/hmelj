@@ -1770,7 +1770,8 @@
     "access revoked (token used twice)": "dostop preklican (žeton uporabljen dvakrat)",
     "Delete this key? What is connected with it loses its access at once.": "Izbrišem ta ključ? Kar je z njim povezano, takoj izgubi dostop.",
     "Give the key a name.": "Ključu dajte ime.",
-    "You already have a key with that name.": "Ključ s tem imenom že imate."
+    "You already have a key with that name.": "Ključ s tem imenom že imate.",
+    "Leave a report in the inbox (filed there, never sent to anyone)": "Pusti poročilo v nabiralniku (shranjeno neposredno, nikoli nikomur poslano)"
   },
   "prefixes": [
     [

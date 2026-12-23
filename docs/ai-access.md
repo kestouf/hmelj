@@ -21,6 +21,7 @@ its approval page, and editable afterwards in Settings › Administration › AI
 | Read (always) | `list_messages`, `get_message`, `list_drafts`, `list_folders` | — |
 | Prepare reply drafts | `create_reply_draft` | ticked |
 | Organise | `move_messages`, `archive_messages`, `mark_messages`, `trash_messages` | off |
+| Leave a report | `leave_report` | off |
 | Send a draft it prepared | `send_draft` | off |
 
 **Never, whatever is ticked**: delete permanently, empty the Trash, write a new
@@ -29,6 +30,9 @@ filters, calendars or contacts. Those tools do not exist.
 
 - `trash_messages` moves to the Trash, where you can recover mail; messages already
   in the Trash are refused.
+- `leave_report` files a text report in the mailbox's own Inbox, from “AI assistant — name
+  of the key”. It is filed, not sent, and takes no recipient: a morning summary can reach
+  you by mail without the assistant being able to write to anyone. At most 10 a day.
 - `send_draft` sends only a draft **that access** prepared with `create_reply_draft`,
   **unchanged** (same recipients, same subject — a draft you edited, you send
   yourself), and the caller must repeat its recipients and subject, so what you
