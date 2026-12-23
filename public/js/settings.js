@@ -5462,18 +5462,34 @@ const Settings = (() => {
     const own = (state.accounts || []).filter((a) => !a.shared);
     const url = location.origin + '/mcp';
     const when = (t) => (t ? new Date(t).toLocaleString() : '—');
-    const kindLabel = { call: I18n.t('call'), grant: I18n.t('access granted'), register: I18n.t('client registered'), revoke: I18n.t('access revoked'), denied: I18n.t('approval refused'), 'refused-ip': I18n.t('refused (IP)'), 'rate-limited': I18n.t('rate limited'), token: I18n.t('token created'), scope: I18n.t('mailboxes changed') };
+    const kindLabel = { call: I18n.t('call'), grant: I18n.t('access granted'), register: I18n.t('client registered'), revoke: I18n.t('access revoked'), denied: I18n.t('approval refused'), 'refused-ip': I18n.t('refused (IP)'), 'rate-limited': I18n.t('rate limited'), token: I18n.t('token created'), scope: I18n.t('mailboxes changed'), sent: I18n.t('sent by AI'), key: I18n.t('key saved'), 'key-deleted': I18n.t('key deleted'), 'refresh-reuse': I18n.t('access revoked (token used twice)') };
     const boxList = (cls, ticked) => own.length
       ? own.map((a) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="${cls}" value="${escAttr(a.id)}" ${ticked.includes(a.id) ? 'checked' : ''}> ${esc(a.label)} &lt;${esc(a.email)}&gt;</label>`).join('')
       : esc(I18n.t('No mail account yet.'));
+    const permList = (cls, perms) => [['drafts', I18n.t('Prepare reply drafts')], ['organize', I18n.t('Organise: move, archive, mark, star, put in the Trash (recoverable)')], ['send', I18n.t('Send a draft it prepared, after you confirm it in the AI service')]]
+      .map(([k, label]) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="${cls}" value="${k}" ${perms?.[k] ? 'checked' : ''}> ${esc(label)}</label>`).join('');
+    const permsFrom = (card, cls) => {
+      const on = new Set([...card.querySelectorAll(`.${cls}:checked`)].map((i) => i.value));
+      return { drafts: on.has('drafts') || on.has('send'), organize: on.has('organize'), send: on.has('send') };
+    };
+    // One key, or the blank form that makes one (k is null).
+    const keyCard = (k) => `<div class="card" data-mcpk="${escAttr(k?.id || '')}">
+        <div style="display:flex;gap:10px;align-items:center">
+          <input class="mcp-kname" maxlength="60" style="flex:1;min-width:0" aria-label="${escAttr(I18n.t('Name of the key'))}" placeholder="${escAttr(I18n.t('Name, e.g. Morning assistant'))}" value="${escAttr(k?.name || '')}">
+          ${k ? `<button class="btn-sm danger mcp-kdel">${I18n.t('Delete')}</button>` : ''}</div>
+        ${k ? `<div style="margin-top:6px"><code style="word-break:break-all">${esc(location.origin + k.path)}</code> <button class="link-btn mcp-kcopy">${I18n.t('Copy')}</button><br>
+          <small>${k.connected ? '✓ ' + I18n.t('Connected') + ' · ' + I18n.t('last used') + ' ' + esc(when(k.lastUsedAt)) : I18n.t('Not connected yet: add this address as a connector in the AI service.')}</small></div>` : ''}
+        <div style="margin-top:6px">${boxList('mcp-kacc', k?.accountIds || [])}</div>
+        <div style="margin-top:6px">${permList('mcp-kperm', k ? k.perms : { drafts: true })}</div>
+        <button class="${k ? 'link-btn' : 'btn-sm'} mcp-ksave" style="margin-top:6px">${k ? I18n.t('Save this key') : I18n.t('Create the key')}</button></div>`;
     const presetNames = { claude: 'Claude (claude.ai)', chatgpt: 'ChatGPT', mistral: 'Mistral Le Chat' };
     host.innerHTML = `
-      <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets an AI assistant read the mailboxes you choose and, if allowed, prepare reply drafts in them. It can never send, delete, move or mark mail, nor change any setting. Each access is approved by you, signed in here, and can be revoked at any time.')}</p>
+      <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets an AI assistant use the mailboxes you choose. It can always read them; preparing reply drafts, tidying up and sending a draft you confirmed are up to you. It can never delete for good, write to someone new or change any setting. Each access is approved by you, signed in here, and can be revoked at any time.')}</p>
       <label class="mini-toggle"><input type="checkbox" id="mcp-enabled" ${v.enabled ? 'checked' : ''}> ${I18n.t('Allow AI access')}</label>
       <div class="set-grid" style="margin-top:10px">
-        <div class="set-label">${I18n.t('What it may do')}</div>
+        <div class="set-label">${I18n.t('Ticked by default')}</div>
         <div><label class="mini-toggle" style="display:block"><input type="checkbox" checked disabled> ${I18n.t('Read mail (without marking it read)')}</label>
-          <label class="mini-toggle" style="display:block"><input type="checkbox" id="mcp-drafts" ${v.allowDrafts ? 'checked' : ''}> ${I18n.t('Prepare reply drafts (never sent)')}</label></div>
+          <label class="mini-toggle" style="display:block"><input type="checkbox" id="mcp-drafts" ${v.allowDrafts ? 'checked' : ''}> ${I18n.t('Prepare reply drafts')}</label></div>
         <div class="set-label">${I18n.t('AI services allowed to connect')}</div>
         <div>${Object.keys(v.presetHosts).map((k) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="mcp-preset" value="${escAttr(k)}" ${v.presets.includes(k) ? 'checked' : ''}> ${esc(presetNames[k] || k)}</label>`).join('')}
           <label class="mini-toggle" style="display:block"><input type="checkbox" id="mcp-loopback" ${v.loopback ? 'checked' : ''}> ${I18n.t('Apps on a computer (Claude Desktop, Cursor, VS Code…)')}</label>
@@ -5490,13 +5506,16 @@ const Settings = (() => {
           <p class="set-hint" style="margin:4px 0 0">${I18n.t('Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.')}</p></div>
       </div>
       <p><button class="btn-sm" id="mcp-save">${I18n.t('Save')}</button></p>
+      <p class="set-section" style="border:0;margin-top:14px">${I18n.t('Access keys')}</p>
+      <p class="set-hint" style="grid-column:auto;margin:0 0 8px">${I18n.t('Optional. For giving the same AI service different rights for different uses: for example everything in the chats you watch, and only reading and drafts for a task that runs alone. Each key has its own address, to add as a separate connector.')}</p>
+      <div class="card-list" id="mcp-keys">${v.keys.map(keyCard).join('')}</div>
+      <details style="margin-top:8px" id="mcp-knew"><summary>+ ${I18n.t('New key')}</summary>${keyCard(null)}</details>
       <p class="set-section" style="border:0;margin-top:14px">${I18n.t('Active accesses')}</p>
       <div class="card-list">${v.grants.length ? v.grants.map((g) => `<div class="card" data-mcpg="${escAttr(g.id)}">
         <div style="display:flex;gap:10px;align-items:center"><div style="flex:1"><strong>${g.kind === 'token' ? '🔑 ' : ''}${esc(g.client)}</strong> <small>(${esc(g.owner)})</small><br><small>${I18n.t('Approved')} ${esc(when(g.createdAt))} · ${I18n.t('last used')} ${esc(when(g.lastUsedAt))} · ${g.calls} ${I18n.t('calls')}</small></div>
         <button class="btn-sm danger mcp-revoke">${I18n.t('Revoke')}</button></div>
-        ${g.mine ? `<div style="margin-top:6px">${boxList('mcp-gacc', g.accountIds)}
-          <div style="margin-top:6px">${[['drafts', I18n.t('Prepare reply drafts')], ['organize', I18n.t('Organise: move, archive, mark, star, put in the Trash (recoverable)')], ['send', I18n.t('Send a draft it prepared, after you confirm it in the AI service')]]
-            .map(([k, label]) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="mcp-gperm" value="${k}" ${g.perms?.[k] ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div>
+        ${g.key ? `<small>${I18n.t('Through the key')} <strong>${esc(g.key)}</strong></small>` : g.mine ? `<div style="margin-top:6px">${boxList('mcp-gacc', g.accountIds)}
+          <div style="margin-top:6px">${permList('mcp-gperm', g.perms)}</div>
           <button class="link-btn mcp-gsave">${I18n.t('Save this access')}</button></div>` : ''}
       </div>`).join('') : `<p class="set-hint">${I18n.t('None.')}</p>`}</div>
       <details style="margin-top:10px"><summary>${I18n.t('Access token (for tools without OAuth)')}</summary>
@@ -5511,18 +5530,22 @@ const Settings = (() => {
     // what was changed here too, not only this card's own button.
     let dirty = false;
     const dirtyGrants = new Set();
+    const dirtyKeys = new Set();
     host.querySelectorAll('input, textarea').forEach((el) => {
       if (el.closest('#mcp-tout') || el.id === 'mcp-tlabel') return;
       el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
         const g = el.closest('[data-mcpg]');
-        if (g) dirtyGrants.add(g); else dirty = true;
+        const k = el.closest('[data-mcpk]');
+        if (k) dirtyKeys.add(k); else if (g) dirtyGrants.add(g); else dirty = true;
       });
     });
-    const saveGrant = (card) => {
-      const on = new Set([...card.querySelectorAll('.mcp-gperm:checked')].map((i) => i.value));
-      return API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value),
-        { drafts: on.has('drafts') || on.has('send'), organize: on.has('organize'), send: on.has('send') });
-    };
+    const saveGrant = (card) => API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value), permsFrom(card, 'mcp-gperm'));
+    const saveKey = (card) => API.adminSaveMcpKey({
+      ...(card.dataset.mcpk ? { id: card.dataset.mcpk } : {}),
+      name: card.querySelector('.mcp-kname').value.trim(),
+      accountIds: [...card.querySelectorAll('.mcp-kacc:checked')].map((i) => i.value),
+      perms: permsFrom(card, 'mcp-kperm'),
+    });
     const saveCard = () => API.adminSaveMcp({
           enabled: host.querySelector('#mcp-enabled').checked,
           allowDrafts: host.querySelector('#mcp-drafts').checked,
@@ -5536,7 +5559,32 @@ const Settings = (() => {
     mcpPendingSave = async () => {
       if (dirty) { await saveCard(); dirty = false; }
       for (const g of dirtyGrants) { await saveGrant(g); dirtyGrants.delete(g); }
+      for (const k of dirtyKeys) {
+        // A new key without a name was opened and left: nothing to make.
+        if (k.dataset.mcpk || k.querySelector('.mcp-kname').value.trim()) await saveKey(k);
+        dirtyKeys.delete(k);
+      }
     };
+    // Creating, renaming or deleting a key redraws the card, which would drop
+    // what was changed elsewhere in it: that is saved along.
+    const redraw = async () => { await mcpPendingSave(); await renderMcpCard(); };
+    host.querySelectorAll('.mcp-ksave').forEach((b) => b.addEventListener('click', async () => {
+      const card = b.closest('[data-mcpk]');
+      try {
+        await saveKey(card);
+        dirtyKeys.delete(card);
+        toast(I18n.t('Saved') + ' ✓');
+        await redraw();
+      } catch (e) { toast(I18n.t(e.message)); }
+    }));
+    host.querySelectorAll('.mcp-kcopy').forEach((b) => b.addEventListener('click', () => {
+      navigator.clipboard?.writeText(b.parentElement.querySelector('code').textContent).then(() => toast(I18n.t('Copied') + ' ✓')).catch(() => {});
+    }));
+    host.querySelectorAll('.mcp-kdel').forEach((b) => b.addEventListener('click', async () => {
+      const card = b.closest('[data-mcpk]');
+      if (!(await Dialog.confirm(I18n.t('Delete this key? What is connected with it loses its access at once.'), { okLabel: I18n.t('Delete'), danger: true }))) return;
+      try { await API.adminDeleteMcpKey(card.dataset.mcpk); dirtyKeys.delete(card); await redraw(); } catch (e) { toast(e.message); }
+    }));
     host.querySelector('#mcp-save').addEventListener('click', async () => {
       try {
         await saveCard();

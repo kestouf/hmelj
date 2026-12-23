@@ -272,6 +272,67 @@ try {
   ok(r.status === 400, 'a service taken off the list can no longer start an approval');
   await call('PUT', '/api/admin/mcp', { presets: ['claude'] });
 
+  console.log('\naccess keys: one address per use, each with its own mailboxes and permissions');
+  const bad = async (fn) => { try { await fn(); return false; } catch { return true; } };
+  const key = await call('POST', '/api/admin/mcp/keys', { name: 'Secrétaire du matin', accountIds: [pro.id, 'not-mine'], perms: { drafts: true } });
+  ok(key.path === '/mcp/secretaire-du-matin' && key.accountIds.length === 1 && key.accountIds[0] === pro.id, 'a key gets a readable address and only mailboxes one owns', JSON.stringify(key));
+  ok(await bad(() => call('POST', '/api/admin/mcp/keys', { name: ' secrétaire du  matin ' })), 'two keys cannot have the same name');
+  ok(await bad(() => call('POST', '/api/admin/mcp/keys', { name: '  ' })), 'nor none');
+  const key2 = await call('POST', '/api/admin/mcp/keys', { name: 'Secretaire du matin', accountIds: [perso.id], perms: { send: true } });
+  ok(key2.path === '/mcp/secretaire-du-matin-2' && key2.perms.drafts, 'names that read alike still get distinct addresses; sending implies drafting');
+  r = await fetch(base + key.path, { method: 'POST' });
+  const wa = /resource_metadata="([^"]+)"/.exec(r.headers.get('www-authenticate') || '')?.[1];
+  ok(r.status === 401 && wa === base + '/.well-known/oauth-protected-resource' + key.path, 'the address of a key asks for a sign-in of its own', String(wa));
+  const kprm = await (await fetch(wa)).json();
+  ok(kprm.resource === base + key.path && kprm.authorization_servers[0] === base + key.path, 'its metadata names that address', JSON.stringify(kprm));
+  const kas = await (await fetch(base + '/.well-known/oauth-authorization-server' + key.path)).json();
+  ok(kas.issuer === base + key.path && /\/mcp-oauth\/authorize\/secretaire-du-matin$/.test(kas.authorization_endpoint), 'and its approval page');
+  ok((await fetch(base + '/mcp/nope', { method: 'POST' })).status === 404 && (await fetch(base + '/.well-known/oauth-protected-resource/mcp/nope')).status === 404, 'an address without a key does not exist');
+
+  // The whole flow for a key; `how` is where the client says which one.
+  const connect = async (k, how) => {
+    const v = crypto.randomBytes(40).toString('base64url');
+    const ch = crypto.createHash('sha256').update(v).digest('base64url');
+    const u = `${base}/mcp-oauth/authorize${how === 'path' ? '/' + k.path.split('/').pop() : ''}?response_type=code&client_id=${reg.client_id}&redirect_uri=${encodeURIComponent(REDIRECT)}&code_challenge=${ch}&code_challenge_method=S256&state=s`
+      + (how === 'resource' ? `&resource=${encodeURIComponent(base + k.path)}` : '');
+    let x = await fetch(u, { redirect: 'manual', headers: { cookie: call.cookie() } });
+    const html = await x.text();
+    const id = /name="request" value="([^"]+)"/.exec(html)?.[1];
+    // Asks for more than the key gives, as a tampered page would.
+    x = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${id}&decision=allow&acc=${pro.id}&acc=${perso.id}&perm=organize&perm=send` });
+    const l = new URL(x.headers.get('location'));
+    const t = await (await tok({ grant_type: 'authorization_code', code: l.searchParams.get('code'), redirect_uri: REDIRECT, client_id: reg.client_id, code_verifier: v })).json();
+    return { html, iss: l.searchParams.get('iss'), t };
+  };
+  const at = async (path_, t, method, params = {}) => {
+    const x = await fetch(base + path_, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    return { status: x.status, json: await x.json().catch(() => null) };
+  };
+  const k1 = await connect(key, 'path');
+  ok(/Secrétaire du matin/.test(k1.html) && !/name="acc"|name="perm"/.test(k1.html), 'the approval page names the key and offers nothing to tick');
+  ok(k1.iss === base + key.path, 'the answer names the right issuer', String(k1.iss));
+  let x = await at(key.path, k1.t.access_token, 'tools/list');
+  const ktools = (x.json?.result?.tools || []).map((t) => t.name);
+  ok(ktools.includes('create_reply_draft') && !ktools.includes('trash_messages') && !ktools.includes('send_draft'), 'the key decides the permissions, whatever the form posted', ktools.join(','));
+  ok(x.json.result.tools[0].inputSchema.properties.account.enum.join() === USER, 'and the mailboxes');
+  ok((await at('/mcp', k1.t.access_token, 'tools/list')).status === 401, 'its token is refused at the general address');
+  ok((await at(key2.path, k1.t.access_token, 'tools/list')).status === 401, 'and at another key\'s');
+  ok((await at(key.path, tokens.access_token, 'tools/list')).status === 401, 'and the general token is refused at the key\'s');
+  const k2 = await connect(key2, 'resource');
+  ok((await at(key2.path, k2.t.access_token, 'tools/list')).status === 200, 'a client that names the key by the resource parameter gets the same');
+  r = await fetch(authUrl + '&resource=' + encodeURIComponent(base + '/mcp/nope'), { redirect: 'manual', headers: { cookie: call.cookie() } });
+  ok(r.status === 302 && /error=invalid_target/.test(r.headers.get('location')), 'an unknown resource is refused, not taken for the general access');
+  await call('PUT', '/api/admin/mcp/keys/' + key.id, { name: 'Matin', perms: { drafts: true, organize: true } });
+  x = await at(key.path, k1.t.access_token, 'tools/list');
+  ok(x.json?.result?.tools?.some((t) => t.name === 'trash_messages'), 'changing the key applies at once, and renaming keeps its address');
+  const kg = (await call('GET', '/api/admin/mcp')).grants.find((g) => g.key === 'Matin');
+  ok(await bad(() => call('PUT', '/api/admin/mcp/grants/' + kg.id, { perms: { send: true } })), 'an access made through a key cannot be widened apart from it');
+  await call('DELETE', '/api/admin/mcp/keys/' + key.id);
+  ok((await at(key.path, k1.t.access_token, 'tools/list')).status === 404, 'deleting the key closes its address');
+  ok((await tok({ grant_type: 'refresh_token', refresh_token: k1.t.refresh_token, client_id: reg.client_id })).status === 400, 'and ends what was connected');
+  ok((await at(key2.path, k2.t.access_token, 'tools/list')).status === 200 && (await mcp('tools/list', {})).status === 200, 'the others go on');
+  await call('DELETE', '/api/admin/mcp/keys/' + key2.id);
+
   console.log('\nan access token for tools without OAuth');
   const tk = await call('POST', '/api/admin/mcp/tokens', { label: 'n8n' });
   ok(/^hmj_/.test(tk.token), 'a token is created and shown once');
@@ -287,8 +348,14 @@ try {
   const t2 = await r.json();
   ok(r.status === 200 && t2.access_token && t2.refresh_token !== tokens.refresh_token, 'refresh gives a new pair');
   r = await tok({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id });
-  ok(r.status === 400, 'the old refresh token no longer works');
-  m = await mcp('tools/list', {}, t2.access_token);
+  const t2b = await r.json();
+  ok(r.status === 200, 'the one just replaced still works for a moment (a retry, or two sessions at once)');
+  r = await tok({ grant_type: 'refresh_token', refresh_token: t2.refresh_token, client_id: reg.client_id });
+  const t3 = await r.json();
+  ok(r.status === 200, 'and whichever of the two answers the service kept goes on working');
+  r = await tok({ grant_type: 'refresh_token', refresh_token: t2b.refresh_token, client_id: reg.client_id });
+  ok(r.status === 400, 'an older one does not');
+  m = await mcp('tools/list', {}, t3.access_token);
   ok(m.status === 401, 'and presenting it again revoked the access (someone else may hold a copy)');
   const logRows0 = await call('GET', '/api/admin/mcp/log');
   ok(logRows0.some((x) => x.kind === 'refresh-reuse'), 'the reuse is in the log');

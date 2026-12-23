@@ -9,7 +9,7 @@ set when the release is tagged — entries are never given one in advance.
 
 ## Unreleased
 
-### AI access over MCP (Settings › Administration › AI access; docs/ai-access.md): an AI assistant — a Claude or ChatGPT connector, Claude Desktop, Cursor, or a script holding an access token — can read the mailboxes ticked for it and, if allowed, prepare reply drafts. Four tools only; nothing can be sent, deleted, moved or marked, and reading leaves mail unread. OAuth 2.1 with PKCE and dynamic client registration limited to the AI services the administrator allows, approved by a signed-in administrator who ticks the mailboxes for that access; hashed, rotating tokens; optional IP filter, rate limits and a call log. Off, with no mailbox exposed, by default
+### AI access over MCP (Settings › Administration › AI access; docs/ai-access.md): an AI assistant — a Claude or ChatGPT connector, Claude Desktop, Cursor, or a script holding an access token — can read the mailboxes ticked for it and, as far as each is allowed, prepare reply drafts, tidy up (move, archive, mark, Trash) and send a draft it prepared once the owner confirmed it. Nothing can be deleted for good or sent to someone new, and reading leaves mail unread. Access keys give the same AI service different mailboxes and permissions for different uses, each at its own address. OAuth 2.1 with PKCE and dynamic client registration limited to the AI services the administrator allows, approved by a signed-in administrator who ticks the mailboxes for that access; hashed, rotating tokens; optional IP filter, rate limits and a call log. Off, with no mailbox exposed, by default
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

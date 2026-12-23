@@ -35,8 +35,9 @@ filters, calendars or contacts. Those tools do not exist.
   approve in the AI service is what goes out. At most 20 a day per access; every
   send is logged and pushed to your devices. It is meant to follow your go-ahead in
   the conversation: in Claude, set this tool to **"Always ask"** so the app itself
-  asks you before each send — an assistant running alone (a scheduled task) then
-  cannot send at all.
+  asks you before each send. For a task that runs alone, use an access key without
+  this permission (below) — that limit is Hmelj's own, and holds whatever the AI
+  service is set to.
 
 Reading uses `BODY.PEEK`, so a message read by the assistant stays unread for you.
 Every result that carries email content is labelled as untrusted third-party data,
@@ -50,7 +51,7 @@ it answers (Hmelj shows "reply unfinished" on it), and keeps the conversation's
 
 1. **Settings › Administration › AI access (MCP)** (administrators only):
    - tick **Allow AI access**;
-   - choose **what it may do** (reading always; reply drafts optional);
+   - choose whether **reply drafts** are ticked by default for a new access;
    - choose **which AI services may connect**: Claude, ChatGPT, Mistral Le Chat,
      apps on a computer (Claude Desktop, Cursor, VS Code… — they receive the sign-in
      on `http://127.0.0.1`), or other services by host name;
@@ -60,11 +61,29 @@ it answers (Hmelj shows "reply unfinished" on it), and keeps the conversation's
    `https://your-hmelj/mcp`.
 3. The service sends you to Hmelj's approval page. You must be signed in to Hmelj
    (two-step verification included — the approval never bypasses it). **Tick the
-   mailboxes this access may use** and choose **Allow**.
+   mailboxes this access may use and what it may do**, and choose **Allow**.
 
 Each approved access is listed under **Active accesses**: when it was approved,
 when it was last used, how many calls it made. You can change its mailboxes or
 **Revoke** it at any time.
+
+### Access keys: different rights for different uses
+
+One AI service often plays several parts: the chat you are watching, and a scheduled
+task nobody is watching. Under **Access keys**, create a key for each use, with a name,
+its mailboxes and its permissions. It gets its own address, for example
+`https://your-hmelj/mcp/morning-assistant`; add that as a **separate connector** and
+approve it like any other.
+
+- The key decides: its approval page shows what it gives and offers nothing to tick.
+  Changing the key applies at once to whatever is connected with it; deleting it ends
+  those accesses. Renaming keeps the address.
+- The address is not a secret — connecting to it still takes the owner's approval —
+  and a token issued for one address is refused at all others.
+- Keys are optional. `https://your-hmelj/mcp` keeps working on its own.
+- **Make sure the task only has its own key.** In Claude, a scheduled task created from
+  a conversation can use every connector of your account except the tools turned off in
+  that conversation: turn the wider connector off there before creating the task.
 
 ### Tools that cannot do OAuth
 
@@ -82,6 +101,9 @@ which you can change afterwards like any other access.
   you create.
 - **Approval** requires a signed-in administrator, on the same session that was shown
   the page, from Hmelj's own origin.
+- **Audience-bound tokens**: each key is described as an authorization server of its own
+  (issuer `/mcp/<key>`), and the RFC 8707 `resource` parameter is honoured; a token is
+  only accepted at the address it was issued for.
 - **Per-access mailboxes**: an access sees only the mailboxes ticked for it, and only
   among those its approver owns (never one merely shared with them).
 - **Rate limits**: 30 calls a minute and 600 an hour per access; registration and
@@ -92,7 +114,8 @@ which you can change afterwards like any other access.
   caller choose its own address with `X-Forwarded-For` and walk past the filter; the call log shows the address of every
   call, so you can check before turning the filter on.
 - **Stolen refresh token**: refresh tokens rotate, and presenting one that was already
-  rotated away revokes the access (OAuth 2.1 §4.3.1) — someone else holds a copy.
+  rotated away revokes the access (OAuth 2.1 §4.3.1) — someone else holds a copy. The one
+  just replaced is tolerated for a minute, for a retry or two sessions refreshing at once.
 - **Approval page** shows where the approval goes (the redirect host), since the
   client's name is chosen by the client itself.
 - **Call log**: every call, approval, registration and refusal — tool, mailbox,
@@ -100,14 +123,14 @@ which you can change afterwards like any other access.
 
 ## For developers
 
-- Endpoint: `POST /mcp`, MCP "Streamable HTTP" answered statelessly with
+- Endpoint: `POST /mcp` (and `POST /mcp/<key>`), MCP "Streamable HTTP" answered statelessly with
   `application/json` (protocol versions 2025-06-18, 2025-03-26, 2024-11-05).
   `GET`/`DELETE` answer 405 (no server-initiated stream, no sessions).
 - Discovery: `/.well-known/oauth-protected-resource`,
-  `/.well-known/oauth-authorization-server`.
+  `/.well-known/oauth-authorization-server`, each also with `/mcp/<key>` appended.
 - OAuth: `/mcp-oauth/register`, `/mcp-oauth/authorize`, `/mcp-oauth/token`,
   `/mcp-oauth/revoke`.
-- Tools: `list_messages`, `get_message`, `list_drafts`, `create_reply_draft`.
+- Tools: see the table above.
 - Code: `server/mcpAccess.js`; test: `test/mcp-access-test.mjs` (real IMAP/SMTP, the
   whole OAuth flow, and the guarantees above).
 - The protocol is implemented directly rather than through the official SDK so that

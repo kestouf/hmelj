@@ -3,9 +3,8 @@
  *
  * What it is for: an AI assistant — a Claude or ChatGPT custom connector, a
  * desktop app such as Claude Desktop or Cursor, or a local automation holding
- * an access token — reads the mailboxes an administrator chose and, if allowed,
- * prepares reply DRAFTS in them, without ever being given a mailbox password
- * and without being able to do anything else.
+ * an access token — works in the mailboxes an administrator chose, within the
+ * permissions ticked for it, without ever being given a mailbox password.
  *
  * The shape of the protection, in the order a request meets it:
  *
@@ -21,14 +20,23 @@
  *      are stored hashed; a refresh token rotates on every use.
  *   3. Optional IP filter (Anthropic publishes the ranges its connectors call
  *      from), per-access rate limits, and a log of every call.
- *   4. Four tools and nothing else (three when drafts are switched off). There is no send, delete, move, flag,
- *      settings, filters, accounts, calendars or contacts tool to misuse —
- *      not hidden, not disabled: they do not exist in this file. Reading uses
+ *   4. Reading, and only what the administrator ticked besides: reply drafts,
+ *      tidying up (move, archive, mark, Trash), sending a draft it prepared.
+ *      There is no tool to delete for good, empty the Trash, write to someone
+ *      new, or touch settings, filters, accounts, calendars or contacts — not
+ *      hidden, not disabled: they do not exist in this file. Reading uses
  *      BODY.PEEK (imapflow's `source` fetch on a read-only EXAMINE), so a
  *      message read here stays unread for the person.
  *   5. What comes out of a mailbox is returned as data, labelled as such: the
  *      text of an email is written by whoever sent it, and nothing in it is an
  *      instruction to the assistant.
+ *
+ * Access keys: one AI service often plays several parts — the chat its owner
+ * is watching, and a scheduled task nobody is. Such a service holds ONE access
+ * per connector address (claude.ai refuses the same address twice), so a key
+ * is a named address, /mcp/<slug>, with its own mailboxes and permissions. The
+ * address is not a secret: connecting to it takes the same approval. A token
+ * issued for one address is refused at every other.
  *
  * Transport: MCP "Streamable HTTP" (spec 2025-03-26 / 2025-06-18), answered
  * statelessly with application/json — no SSE stream, no session id. That is a
@@ -58,9 +66,11 @@ const LOG_FILE = () => path.join(config.dataDir, 'mcp-access-log.json');
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const ACCESS_TTL_MS = 60 * 60e3;          // 1 h
 const REFRESH_TTL_MS = 60 * 24 * 3600e3;  // 60 days of not being used
+const REFRESH_GRACE_MS = 60e3;            // see the refresh grant below
 const CODE_TTL_MS = 10 * 60e3;
 const PENDING_TTL_MS = 15 * 60e3;
 const LOG_KEEP = 500;
+const SCOPES = ['mail.read', 'mail.drafts'];
 // Where an authorization code may be sent: the administrator picks which AI
 // services may register (Settings › Administration › AI access). An open
 // registration endpoint would otherwise be a way to phish an administrator
@@ -81,7 +91,7 @@ export const ANTHROPIC_RANGES = ['160.79.104.0/21', '153.61.208.0/20'];
 // other https host the administrator trusts. `presets` is undefined in a file
 // written before this choice existed, and reads as Claude only — what that
 // version allowed.
-const EMPTY = () => ({ enabled: false, exposed: [], ipAllowlist: [], ipFilter: false, clients: {}, grants: [], allowDrafts: true, loopback: false, customHosts: [] });
+const EMPTY = () => ({ enabled: false, exposed: [], ipAllowlist: [], ipFilter: false, clients: {}, grants: [], keys: [], allowDrafts: true, loopback: false, customHosts: [] });
 
 function load() {
   try { return { ...EMPTY(), ...JSON.parse(fs.readFileSync(FILE(), 'utf8')) }; }
@@ -99,8 +109,8 @@ const token = (n = 32) => crypto.randomBytes(n).toString('base64url');
 // one refresh, and nothing that could be replayed sits on disk.
 const accessTokens = new Map(); // sha(token) -> { grantId, exp }
 const codes = new Map();        // sha(code) -> { clientId, redirectUri, challenge, userId, exp }
-const pending = new Map();
-const answered = new Map(); // request id -> { userId, location, exp }: a repeated click on Allow      // id -> { userId, clientId, redirectUri, state, challenge, exp }
+const pending = new Map();      // id -> { userId, clientId, redirectUri, state, challenge, keyId, exp }
+const answered = new Map();     // request id -> { userId, location, exp }: a repeated click on Allow
 
 let callLog = null;
 function readLog() {
@@ -195,7 +205,10 @@ function defaultIds(data, userId) {
 function exposedFor(data, userId, grant = null) {
   const user = listUsers().find((u) => u.id === userId && !u.disabled);
   if (!user) return { user: null, list: [] };
-  const ids = new Set(Array.isArray(grant?.accountIds) ? grant.accountIds : defaultIds(data, userId));
+  // Through a key, the key decides — so changing it applies at once to
+  // whatever is connected with it, and deleting it leaves nothing.
+  const src = grant?.keyId ? (keyById(data, grant.keyId) || { accountIds: [] }) : grant;
+  const ids = new Set(Array.isArray(src?.accountIds) ? src.accountIds : defaultIds(data, userId));
   return { user, list: ownedBy(user).filter((a) => ids.has(a.id)) };
 }
 
@@ -212,6 +225,7 @@ function exposedFor(data, userId, grant = null) {
  */
 const PERMS = ['drafts', 'organize', 'send'];
 function permsOf(data, grant) {
+  if (grant?.keyId) return cleanPerms(PERMS.filter((k) => keyById(data, grant.keyId)?.perms?.[k] === true));
   const p = grant?.perms || {};
   const out = {
     drafts: typeof p.drafts === 'boolean' ? p.drafts : data.allowDrafts !== false,
@@ -229,6 +243,34 @@ function cleanPerms(raw) {
 }
 const SEND_PER_DAY = 20;
 
+/* ---------------- access keys ---------------- */
+
+const MAX_KEYS = 20;
+const keyById = (data, id) => (data.keys || []).find((k) => k.id === id) || null;
+const keyBySlug = (data, slug) => (data.keys || []).find((k) => k.slug === String(slug || '').toLowerCase()) || null;
+/** The address part of a key: readable, ASCII, unique; fixed once given out. */
+function slugFor(data, name) {
+  const root = String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'key';
+  let slug = root;
+  for (let n = 2; keyBySlug(data, slug); n++) slug = `${root}-${n}`;
+  return slug;
+}
+const mcpPath = (key) => (key ? `/mcp/${key.slug}` : '/mcp');
+/**
+ * Which address an authorization is for, from the RFC 8707 `resource` the
+ * client sends. Undefined when it names something that is not served here.
+ */
+function keyFromResource(data, resource) {
+  if (!resource) return null;
+  let path_;
+  try { path_ = new URL(String(resource)).pathname.replace(/\/+$/, ''); } catch { return undefined; }
+  if (path_ === '' || path_.endsWith('/mcp')) return null;
+  const m = /\/mcp\/([^/]+)$/.exec(path_);
+  return (m && keyBySlug(data, decodeURIComponentSafe(m[1]))) || undefined;
+}
+function decodeURIComponentSafe(x) { try { return decodeURIComponent(x); } catch { return ''; } }
+
 /* ---------------- admin side (called from index.js routes) ---------------- */
 
 /** For Settings › Administration › AI access. Never returns a secret. */
@@ -245,6 +287,13 @@ export function adminView(userId) {
     presetHosts: CLIENT_PRESETS,
     loopback: !!data.loopback,
     customHosts: data.customHosts || [],
+    keys: (data.keys || []).filter((k) => k.userId === userId).map((k) => {
+      const live = data.grants.filter((g) => !g.revoked && g.keyId === k.id);
+      return {
+        id: k.id, name: k.name, path: mcpPath(k), accountIds: k.accountIds, perms: cleanPerms(PERMS.filter((x) => k.perms?.[x] === true)),
+        connected: live.length, lastUsedAt: live.map((g) => g.lastUsedAt).filter(Boolean).sort().at(-1) || null,
+      };
+    }),
     grants: data.grants.filter((g) => !g.revoked).map((g) => ({
       id: g.id, kind: g.staticHash ? 'token' : 'oauth',
       client: g.staticHash ? g.label : (data.clients[g.clientId]?.name || 'MCP client'), createdAt: g.createdAt,
@@ -253,6 +302,7 @@ export function adminView(userId) {
       mine: g.userId === userId,
       accountIds: Array.isArray(g.accountIds) ? g.accountIds : defaultIds(data, g.userId),
       perms: permsOf(data, g),
+      key: g.keyId ? (keyById(data, g.keyId)?.name || null) : null,
     })),
   };
 }
@@ -304,7 +354,7 @@ export function adminRevoke(grantId) {
 export function adminSetGrantAccounts(userId, grantId, ids, perms) {
   const data = load();
   const g = data.grants.find((x) => x.id === grantId && !x.revoked && x.userId === userId);
-  if (!g) return false;
+  if (!g || g.keyId) return false; // a key's access is changed on the key
   if (Array.isArray(ids)) {
     const own = new Set(accounts.listOwnedAccounts().map((a) => a.id));
     g.accountIds = ids.filter((id) => own.has(id));
@@ -314,6 +364,50 @@ export function adminSetGrantAccounts(userId, grantId, ids, perms) {
   }
   save(data);
   addLog({ kind: 'scope', grant: g.id });
+  return true;
+}
+
+/** Create a key (no id) or change one. Only among the caller's own keys and
+ *  mailboxes; the address never changes, so a rename breaks no connector. */
+export function adminSaveKey(userId, { id, name, accountIds, perms } = {}) {
+  const data = load();
+  const bad = (m, status = 400) => Object.assign(new Error(m), { status });
+  let key = null;
+  if (id) {
+    key = (data.keys || []).find((k) => k.id === id && k.userId === userId);
+    if (!key) throw bad('Not found', 404);
+  }
+  if (!key || name !== undefined) {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!clean) throw bad('Give the key a name.');
+    if ((data.keys || []).some((k) => k !== key && k.userId === userId && k.name.toLowerCase() === clean.toLowerCase())) throw bad('You already have a key with that name.');
+    if (key) key.name = clean;
+    else {
+      if ((data.keys || []).filter((k) => k.userId === userId).length >= MAX_KEYS) throw bad('Too many keys.');
+      key = { id: 'k_' + token(9), slug: slugFor(data, clean), name: clean, userId, accountIds: [], perms: cleanPerms([]), createdAt: new Date().toISOString() };
+      data.keys = [...(data.keys || []), key];
+    }
+  }
+  if (Array.isArray(accountIds)) {
+    const own = new Set(accounts.listOwnedAccounts().map((a) => a.id));
+    key.accountIds = accountIds.filter((x) => own.has(x));
+  }
+  if (perms && typeof perms === 'object') key.perms = cleanPerms(PERMS.filter((k) => perms[k] === true));
+  save(data);
+  addLog({ kind: 'key', client: key.name });
+  return adminView(userId).keys.find((k) => k.id === key.id);
+}
+
+/** Deleting a key also ends every access made with it. */
+export function adminDeleteKey(userId, id) {
+  const data = load();
+  const key = (data.keys || []).find((k) => k.id === id && k.userId === userId);
+  if (!key) return false;
+  for (const g of data.grants.filter((x) => !x.revoked && x.keyId === id)) adminRevoke(g.id);
+  const fresh = load();
+  fresh.keys = fresh.keys.filter((k) => k.id !== id);
+  save(fresh);
+  addLog({ kind: 'key-deleted', client: key.name });
   return true;
 }
 
@@ -376,6 +470,7 @@ const STRINGS = {
     cannot: '<strong>Never</strong>, whatever is ticked: delete permanently, empty the Trash, write to someone new, or touch settings, accounts, filters, calendars or contacts.',
     signedAs: 'Signed in as {user}. You can revoke this access at any time in Settings › Administration › AI access.',
     sendsTo: 'The approval goes back to {host}. The name above is the one the service gave itself — if you did not start this from that service, deny.',
+    viaKey: "Through the key “{key}”", keyFor: "This key gives access to:", keyEmpty: "This key has no mailbox yet. Tick one in Settings › Administration › AI access.", keyEdit: "To change this, edit the key in Settings › Administration › AI access.", keyOther: "This key belongs to another administrator",
     allow: 'Allow', deny: 'Deny', wrote: 'On {date}, {who} wrote:',
   },
   fr: {
@@ -392,6 +487,7 @@ const STRINGS = {
     cannot: "<strong>Jamais</strong>, quoi qu'on coche : supprimer définitivement, vider la Corbeille, écrire à quelqu'un de nouveau, ni toucher aux réglages, comptes, filtres, agendas ou contacts.",
     signedAs: 'Connecté en tant que {user}. Vous pourrez révoquer cet accès à tout moment dans Paramètres › Administration › Accès IA.',
     sendsTo: "L'autorisation sera renvoyée à {host}. Le nom ci-dessus est celui que le service s'est donné : si vous n'avez pas lancé cette demande depuis ce service, refusez.",
+    viaKey: "Avec la clé « {key} »", keyFor: "Cette clé donne accès à :", keyEmpty: "Cette clé n'a encore aucune boîte. Cochez-en une dans Paramètres › Administration › Accès IA.", keyEdit: "Pour changer cela, modifiez la clé dans Paramètres › Administration › Accès IA.", keyOther: "Cette clé appartient à un autre administrateur",
     allow: 'Autoriser', deny: 'Refuser', wrote: 'Le {date}, {who} a écrit :',
   },
   de: {
@@ -408,6 +504,7 @@ const STRINGS = {
     cannot: '<strong>Niemals</strong>, egal was angehakt ist: endgültig löschen, den Papierkorb leeren, an jemand Neues schreiben oder Einstellungen, Konten, Filter, Kalender oder Kontakte ändern.',
     signedAs: 'Angemeldet als {user}. Sie können diesen Zugriff jederzeit unter Einstellungen › Administration › KI-Zugriff widerrufen.',
     sendsTo: 'Die Genehmigung geht an {host} zurück. Der Name oben ist der, den sich der Dienst selbst gegeben hat — wenn Sie dies nicht von diesem Dienst aus gestartet haben, lehnen Sie ab.',
+    viaKey: "Mit dem Schlüssel „{key}“", keyFor: "Dieser Schlüssel gibt Zugriff auf:", keyEmpty: "Dieser Schlüssel hat noch kein Postfach. Haken Sie eines unter Einstellungen › Administration › KI-Zugriff an.", keyEdit: "Um das zu ändern, bearbeiten Sie den Schlüssel unter Einstellungen › Administration › KI-Zugriff.", keyOther: "Dieser Schlüssel gehört einem anderen Administrator",
     allow: 'Erlauben', deny: 'Ablehnen', wrote: 'Am {date} schrieb {who}:',
   },
   sl: {
@@ -424,6 +521,7 @@ const STRINGS = {
     cannot: '<strong>Nikoli</strong>, ne glede na izbiro: trajno brisati, prazniti Koša, pisati komu novemu ali spreminjati nastavitev, računov, filtrov, koledarjev ali stikov.',
     signedAs: 'Prijavljeni kot {user}. Ta dostop lahko kadar koli prekličete v Nastavitve › Skrbništvo › Dostop za UI.',
     sendsTo: 'Odobritev se vrne na {host}. Zgornje ime si je storitev dala sama — če tega niste začeli v tej storitvi, zavrnite.',
+    viaKey: "S ključem »{key}«", keyFor: "Ta ključ daje dostop do:", keyEmpty: "Ta ključ še nima nabiralnika. Označite ga v Nastavitve › Skrbništvo › Dostop za UI.", keyEdit: "Če želite to spremeniti, uredite ključ v Nastavitve › Skrbništvo › Dostop za UI.", keyOther: "Ta ključ pripada drugemu skrbniku",
     allow: 'Dovoli', deny: 'Zavrni', wrote: '{date} je {who} napisal(a):',
   },
 };
@@ -453,19 +551,35 @@ export function router() {
   // Discovery (RFC 9728 + RFC 8414). Served whether or not the feature is on
   // would leak nothing, but answering 404 while it is off keeps the surface
   // closed for anyone scanning.
+  //
+  // Each key is described as a server of its own (issuer /mcp/<slug>, with its
+  // own approval address), so the approval is for the right key whether or not
+  // the client sends the RFC 8707 `resource` parameter.
+  const keyParam = (req, res) => {
+    const data = load();
+    const key = req.params.key === undefined ? null : keyBySlug(data, req.params.key);
+    if (!data.enabled || (req.params.key !== undefined && !key)) { res.status(404).end(); return undefined; }
+    return key;
+  };
+  const issuerOf = (req, key) => baseUrl(req) + (key ? mcpPath(key) : '');
   const protectedResource = (req, res) => {
-    if (!load().enabled) return res.status(404).end();
-    const base = baseUrl(req);
-    res.json({ resource: `${base}/mcp`, authorization_servers: [base], bearer_methods_supported: ['header'], scopes_supported: ['mail.read', 'mail.drafts'] });
+    const key = keyParam(req, res);
+    if (key === undefined) return;
+    res.json({
+      resource: baseUrl(req) + mcpPath(key), authorization_servers: [issuerOf(req, key)], bearer_methods_supported: ['header'], scopes_supported: SCOPES,
+      ...(key ? { resource_name: `Hmelj — ${key.name}` } : {}),
+    });
   };
   r.get('/.well-known/oauth-protected-resource', protectedResource);
   r.get('/.well-known/oauth-protected-resource/mcp', protectedResource);
-  r.get('/.well-known/oauth-authorization-server', (req, res) => {
-    if (!load().enabled) return res.status(404).end();
+  r.get('/.well-known/oauth-protected-resource/mcp/:key', protectedResource);
+  const authorizationServer = (req, res) => {
+    const key = keyParam(req, res);
+    if (key === undefined) return;
     const base = baseUrl(req);
     res.json({
-      issuer: base,
-      authorization_endpoint: `${base}/mcp-oauth/authorize`,
+      issuer: issuerOf(req, key),
+      authorization_endpoint: `${base}/mcp-oauth/authorize${key ? '/' + key.slug : ''}`,
       token_endpoint: `${base}/mcp-oauth/token`,
       registration_endpoint: `${base}/mcp-oauth/register`,
       revocation_endpoint: `${base}/mcp-oauth/revoke`,
@@ -473,9 +587,12 @@ export function router() {
       grant_types_supported: ['authorization_code', 'refresh_token'],
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
-      scopes_supported: ['mail.read', 'mail.drafts'],
+      authorization_response_iss_parameter_supported: true,
+      scopes_supported: SCOPES,
     });
-  });
+  };
+  r.get('/.well-known/oauth-authorization-server', authorizationServer);
+  r.get('/.well-known/oauth-authorization-server/mcp/:key', authorizationServer);
 
   // Dynamic client registration (RFC 7591) — how claude.ai introduces itself.
   r.post('/mcp-oauth/register', express.json({ limit: '20kb' }), (req, res) => {
@@ -516,7 +633,7 @@ export function router() {
 
   // Where the administrator approves. A browser page, so no IP filter here —
   // it is a person, not Anthropic, who loads it.
-  r.get('/mcp-oauth/authorize', (req, res) => {
+  r.get(['/mcp-oauth/authorize', '/mcp-oauth/authorize/:key'], (req, res) => {
     const data = load();
     const s0 = sessionFromRequest(req);
     const sUser = s0 ? listUsers().find((u) => u.id === s0.userId) : null;
@@ -540,28 +657,48 @@ export function router() {
     };
     if (q.response_type !== 'code') return back({ error: 'unsupported_response_type', state: q.state });
     if (!q.code_challenge || q.code_challenge_method !== 'S256') return back({ error: 'invalid_request', error_description: 'PKCE S256 required', state: q.state });
+    // The key, from the address the client was sent to and/or the resource it
+    // names. If both are given they must agree.
+    const byPath = req.params.key === undefined ? null : keyBySlug(data, req.params.key);
+    const byResource = keyFromResource(data, Array.isArray(q.resource) ? q.resource[0] : q.resource);
+    if ((req.params.key !== undefined && !byPath) || byResource === undefined || (byPath && q.resource && byPath !== byResource)) {
+      return back({ error: 'invalid_target', state: q.state });
+    }
+    const key = byPath || byResource;
 
     if (!s0) return res.status(401).type('html').send(page(lang, t('signIn'), `<h1>${t('signIn')}</h1><p>${t('signInHint')}</p>`));
     if (!isAdminUser(s0.username)) return res.status(403).type('html').send(page(lang, t('refused'), `<h1>${t('adminOnly')}</h1>`));
+    if (key && key.userId !== s0.userId) return res.status(403).type('html').send(page(lang, t('refused'), `<h1>${t('keyOther')}</h1>`));
     const owned = ownedBy(sUser);
     const ticked = new Set(defaultIds(data, s0.userId));
     const id = token(16);
-    pending.set(id, { userId: s0.userId, clientId: String(q.client_id), redirectUri, state: q.state ? String(q.state) : null, challenge: String(q.code_challenge), exp: Date.now() + PENDING_TTL_MS });
+    pending.set(id, { userId: s0.userId, clientId: String(q.client_id), redirectUri, state: q.state ? String(q.state) : null, challenge: String(q.code_challenge), keyId: key?.id || null, exp: Date.now() + PENDING_TTL_MS });
     // Ticked here, for this access only; the defaults come from the settings.
     const boxes = owned.length
       ? `<div class="boxes">${owned.map((a) => `<label><input type="checkbox" name="acc" value="${esc(a.id)}" ${ticked.has(a.id) ? 'checked' : ''}> <strong>${esc(a.email)}</strong> <small>(${esc(a.label)})</small></label>`).join('')}</div>`
       : `<p class="no">${t('none')}</p>`;
+    // Through a key there is nothing to choose: the key already says it, and
+    // the page shows it.
+    const kp = key ? permsOf(data, { keyId: key.id }) : null;
+    const line = (on, text) => `<label><input type="checkbox" disabled ${on ? 'checked' : ''}> ${text}</label>`;
+    const keyBoxes = key && owned.filter((a) => key.accountIds.includes(a.id));
+    const choices = key
+      ? `<p><strong>${esc(t('viaKey', { key: key.name }))}</strong></p><p>${t('keyFor')}</p>
+${keyBoxes.length ? `<div class="boxes">${keyBoxes.map((a) => line(true, `<strong>${esc(a.email)}</strong> <small>(${esc(a.label)})</small>`)).join('')}</div>` : `<p class="no">${t('keyEmpty')}</p>`}
+<div class="boxes">${line(true, t('canRead'))}${line(kp.drafts, t('canDraft'))}${line(kp.organize, t('canOrganize'))}${line(kp.send, t('canSend'))}</div>
+<p><small>${t('keyEdit')}</small></p>`
+      : `<p>${t('mayFor')}</p>${boxes}
+<div class="boxes"><label><input type="checkbox" checked disabled> ${t('canRead')}</label>
+<label><input type="checkbox" name="perm" value="drafts" ${data.allowDrafts !== false ? 'checked' : ''}> ${t('canDraft')}</label>
+<label><input type="checkbox" name="perm" value="organize"> ${t('canOrganize')}</label>
+<label><input type="checkbox" name="perm" value="send"> ${t('canSend')}</label></div>`;
     // form-action must also name where the approval redirects to: Chrome
     // applies it to the redirect that follows the form post, and with 'self'
     // alone it silently blocked the way back to the AI service.
     res.type('html').set('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${new URL(redirectUri).origin}; frame-ancestors 'none'`).send(page(lang, t('ask', { name: client.name }), `
 <h1>${esc(t('ask', { name: client.name }))}</h1>
 <form method="post" action="/mcp-oauth/authorize"><input type="hidden" name="request" value="${id}">
-<p>${t('mayFor')}</p>${boxes}
-<div class="boxes"><label><input type="checkbox" checked disabled> ${t('canRead')}</label>
-<label><input type="checkbox" name="perm" value="drafts" ${data.allowDrafts !== false ? 'checked' : ''}> ${t('canDraft')}</label>
-<label><input type="checkbox" name="perm" value="organize"> ${t('canOrganize')}</label>
-<label><input type="checkbox" name="perm" value="send"> ${t('canSend')}</label></div>
+${choices}
 <p>${t('cannot')}</p>
 <p><small>${esc(t('sendsTo', { host: new URL(redirectUri).host }))}</small></p>
 <p><small>${esc(t('signedAs', { user: s0.displayUsername || s0.username }))}</small></p>
@@ -592,14 +729,16 @@ export function router() {
       addLog({ kind: 'denied', ip: req.ip });
       return remember(u.toString());
     }
+    const key = p.keyId ? keyById(load(), p.keyId) : null;
+    if (p.keyId && !key) { u.searchParams.set('error', 'invalid_target'); return remember(u.toString()); } // deleted meanwhile
     const own = new Set(ownedBy(listUsers().find((u) => u.id === p.userId)).map((a) => a.id));
     const picked = [].concat(req.body.acc || []).map(String).filter((x) => own.has(x));
     const perms = cleanPerms(req.body.perm);
     const code = token(24);
-    codes.set(sha(code), { clientId: p.clientId, redirectUri: p.redirectUri, challenge: p.challenge, userId: p.userId, accountIds: picked, perms, exp: Date.now() + CODE_TTL_MS });
+    codes.set(sha(code), { clientId: p.clientId, redirectUri: p.redirectUri, challenge: p.challenge, userId: p.userId, keyId: p.keyId, accountIds: picked, perms, exp: Date.now() + CODE_TTL_MS });
     u.searchParams.set('code', code);
     // RFC 9207: tells the client which server issued the code.
-    u.searchParams.set('iss', baseUrl(req));
+    u.searchParams.set('iss', issuerOf(req, key));
     remember(u.toString());
   });
 
@@ -616,12 +755,21 @@ export function router() {
     return { id: String(id), ...c };
   }
 
-  function issue(data, grant) {
+  function issue(data, grant, { retry = false, used = null } = {}) {
     const access = token(32), refresh = token(32);
     accessTokens.set(sha(access), { grantId: grant.id, exp: Date.now() + ACCESS_TTL_MS });
-    // The one just replaced is kept as a tripwire: if it is ever presented
-    // again, someone else holds a copy (OAuth 2.1 §4.3.1) — see below.
-    grant.prevRefreshHashes = [grant.refreshHash, ...(grant.prevRefreshHashes || [])].filter(Boolean).slice(0, 5);
+    if (retry) {
+      // Both answers may have arrived, and there is no knowing which one the
+      // service kept: both stay good until one of them is used.
+      grant.altRefreshHashes = [grant.refreshHash, ...(grant.altRefreshHashes || [])].slice(0, 4);
+    } else {
+      // Those just replaced are kept as a tripwire: if one is ever presented
+      // again, someone else holds a copy (OAuth 2.1 §4.3.1) — see below.
+      grant.prevRefreshHashes = [used, grant.refreshHash, ...(grant.altRefreshHashes || []), ...(grant.prevRefreshHashes || [])]
+        .filter((x, n, all) => x && all.indexOf(x) === n).slice(0, 10);
+      grant.altRefreshHashes = [];
+      grant.rotatedAt = Date.now();
+    }
     grant.refreshHash = sha(refresh);
     grant.refreshExp = Date.now() + REFRESH_TTL_MS;
     save(data);
@@ -643,7 +791,11 @@ export function router() {
       const verifier = String(b.code_verifier || '');
       if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return oauthError(res, 400, 'invalid_grant', 'code_verifier');
       if (crypto.createHash('sha256').update(verifier).digest('base64url') !== c.challenge) return oauthError(res, 400, 'invalid_grant', 'PKCE');
-      const grant = { id: 'g_' + token(9), clientId: client.id, userId: c.userId, accountIds: c.accountIds || [], perms: c.perms || cleanPerms(['drafts']), createdAt: new Date().toISOString(), calls: 0 };
+      if (c.keyId && !keyById(data, c.keyId)) return oauthError(res, 400, 'invalid_grant');
+      const grant = {
+        id: 'g_' + token(9), clientId: client.id, userId: c.userId, createdAt: new Date().toISOString(), calls: 0,
+        ...(c.keyId ? { keyId: c.keyId } : { accountIds: c.accountIds || [], perms: c.perms || cleanPerms(['drafts']) }),
+      };
       data.grants.push(grant);
       addLog({ kind: 'grant', grant: grant.id, client: client.name, ip: req.ip });
       return res.json(issue(data, grant));
@@ -651,17 +803,22 @@ export function router() {
     if (b.grant_type === 'refresh_token') {
       const h = sha(b.refresh_token || '');
       // A refresh token that was already rotated away: either the client
-      // retried, or it was stolen and both sides now hold one. There is no
-      // telling which, so the access ends and must be approved again.
+      // retried, or it was stolen and both sides now hold one. Within a minute
+      // of the rotation, and for the last one only, it is taken as a retry (the
+      // answer got lost, or two of the service's sessions refreshed at once).
+      // Otherwise there is no telling, so the access ends and must be approved
+      // again.
       const replayed = data.grants.find((g) => !g.revoked && (g.prevRefreshHashes || []).includes(h));
+      const retry = replayed && replayed.clientId === client.id && replayed.prevRefreshHashes[0] === h && Date.now() - (replayed.rotatedAt || 0) < REFRESH_GRACE_MS;
+      if (retry) return res.json(issue(data, replayed, { retry: true }));
       if (replayed) {
         adminRevoke(replayed.id);
         addLog({ kind: 'refresh-reuse', grant: replayed.id, ip: req.ip });
         return oauthError(res, 400, 'invalid_grant', 'Refresh token reused — access revoked');
       }
-      const grant = data.grants.find((g) => !g.revoked && g.refreshHash === h && g.clientId === client.id);
+      const grant = data.grants.find((g) => !g.revoked && (g.refreshHash === h || (g.altRefreshHashes || []).includes(h)) && g.clientId === client.id);
       if (!grant || (grant.refreshExp || 0) < Date.now()) return oauthError(res, 400, 'invalid_grant');
-      return res.json(issue(data, grant));
+      return res.json(issue(data, grant, { used: h }));
     }
     return oauthError(res, 400, 'unsupported_grant_type');
   });
@@ -670,7 +827,7 @@ export function router() {
     if (!guardIp(req, res)) return;
     const data = load();
     const h = sha(req.body?.token || '');
-    const g = data.grants.find((x) => x.refreshHash === h);
+    const g = data.grants.find((x) => !x.revoked && (x.refreshHash === h || (x.altRefreshHashes || []).includes(h)));
     if (g) adminRevoke(g.id);
     accessTokens.delete(h);
     res.status(200).end();
@@ -679,20 +836,24 @@ export function router() {
   /* ---------------- the MCP endpoint ---------------- */
 
   const unauthorized = (req, res) => {
-    res.set('WWW-Authenticate', `Bearer resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource"`);
+    res.set('WWW-Authenticate', `Bearer resource_metadata="${baseUrl(req)}/.well-known/oauth-protected-resource${req.params.key === undefined ? '' : '/mcp/' + encodeURIComponent(String(req.params.key).toLowerCase())}"`);
     res.status(401).json({ jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized' }, id: null });
   };
 
-  r.all('/mcp', express.json({ limit: '1mb' }), async (req, res) => {
+  r.all(['/mcp', '/mcp/:key'], express.json({ limit: '1mb' }), async (req, res) => {
     if (!guardIp(req, res)) return;
     const auth = req.headers.authorization || '';
     const t = /^Bearer\s+(.+)$/i.exec(auth)?.[1];
     const data = load();
+    const key = req.params.key === undefined ? null : keyBySlug(data, req.params.key);
+    if (req.params.key !== undefined && !key) return res.status(404).json({ error: 'not_found' });
     const at = t ? accessTokens.get(sha(t)) : null;
     const grant = at && at.exp >= Date.now()
       ? data.grants.find((g) => g.id === at.grantId && !g.revoked)
       : (t && t.startsWith('hmj_') ? data.grants.find((g) => g.staticHash && g.staticHash === sha(t) && !g.revoked) : null);
-    if (!grant) return unauthorized(req, res);
+    // A token is good at the address it was issued for and nowhere else: the
+    // unattended task's key must not open the chat's door, nor the reverse.
+    if (!grant || (grant.keyId || null) !== (key?.id || null)) return unauthorized(req, res);
     if (req.method === 'GET' || req.method === 'DELETE') return res.status(405).set('Allow', 'POST').end();
     if (req.method !== 'POST') return res.status(405).set('Allow', 'POST').end();
 
@@ -712,7 +873,7 @@ export function router() {
       return reply({
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'hmelj-mail', title: 'Hmelj — mail', version: '1.1.0' },
+        serverInfo: { name: 'hmelj-mail', title: key ? `Hmelj — ${key.name}` : 'Hmelj — mail', version: '1.2.0' },
         instructions: instructionsFor(permsOf(data, grant)),
       });
     }
@@ -1074,7 +1235,7 @@ const TOOLS = {
 
   async archive_messages(a, acc) {
     const folder = folderArg(a), uids = uidsArg(a);
-    if (!acc.archiveFolder) throw new Error('This mailbox has no Archive folder set');
+    if (!acc.archiveFolder) throw new Error('This mailbox has no Archive folder set. The owner can choose one in Hmelj, Settings › Folders.');
     if (folder === acc.archiveFolder) throw new Error('Already in the Archive');
     await deps.moveMessages(folder, uids, acc.archiveFolder);
     return { archived: uids.length, from: folder, to: acc.archiveFolder };
