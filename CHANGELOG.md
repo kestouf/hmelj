@@ -12,6 +12,7 @@ set when the release is tagged — entries are never given one in advance.
 ### AI tools, off unless an administrator sets an API key or a local model (Settings › Admin › AI tools, or AI_* variables): ✨ menu in the composer (correct keeping the formatting, rephrase, more professional, shorter, translate) and ✨ Summarise on an open message
 ### Ctrl+A selects every message in the list instead of the whole page's text (still selects text inside an open message or a text field)
 ### Pull to refresh on a phone refreshes the message list instead of reloading the whole app
+### Empty the Trash automatically: per account, mail is permanently deleted once it has been in the Trash for N days (counted from when it landed there, not from its date). Off by default; IMAP accounts
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

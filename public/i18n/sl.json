@@ -1769,7 +1769,12 @@
     "The base URL must start with http:// or https://": "Osnovni URL se mora začeti s http:// ali https://",
     "Unknown AI provider": "Neznan ponudnik UI",
     "Could not save the AI tools settings": "Nastavitev orodij UI ni bilo mogoče shraniti",
-    "Select all messages": "Izberi vsa sporočila"
+    "Select all messages": "Izberi vsa sporočila",
+    "Permanently delete mail in the Trash after": "Trajno izbriši pošto v Smeteh po",
+    "0 is off. Counted from when the message landed in the Trash folder above, not from its date — so mail you just deleted always gets the full time. Turning it on starts everything already in the Trash at day 0. Each purge is written to the Log tab.": "0 pomeni izklopljeno. Šteje se od trenutka, ko je sporočilo prišlo v zgornjo mapo Smeti, ne od njegovega datuma – pravkar izbrisana pošta zato vedno dobi celoten čas. Ob vklopu se za vse, kar je že v Smeteh, začne dan 0. Vsako brisanje je zapisano v zavihku Dnevnik.",
+    "Pick the Trash folder first": "Najprej izberite mapo Smeti",
+    "Trash emptied of mail older than": "Smeti se praznijo za pošto, starejšo od",
+    "Trash kept forever": "Smeti se nikoli ne praznijo samodejno"
   },
   "prefixes": [
     [

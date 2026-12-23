@@ -28,6 +28,11 @@ export const deleteFolder = (...a) => client().deleteFolder(...a);
 export const renameFolder = (...a) => client().renameFolder(...a);
 export const emptyFolder = (...a) => client().emptyFolder(...a);
 export const findOlderThan = (...a) => client().findOlderThan(...a);
+// Trash purge (server/trashPurge.js) is IMAP-only: the other backends' ids are
+// not UIDs, and their servers have their own Deleted Items retention.
+export const supportsTrashPurge = () => typeof client().trashSnapshot === 'function';
+export const trashSnapshot = (...a) => client().trashSnapshot(...a);
+export const purgeMessages = (...a) => client().purgeMessages(...a);
 export const markAllRead = (...a) => client().markAllRead(...a);
 export const listMessages = (...a) => client().listMessages(...a);
 export const listNewMessages = (...a) => client().listNewMessages(...a);
