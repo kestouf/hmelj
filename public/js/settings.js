@@ -5480,7 +5480,7 @@ const Settings = (() => {
         <div>${boxList('mcp-acc', v.exposed)}<p class="set-hint" style="margin:4px 0 0">${I18n.t('Proposed when you approve a new access; you choose for each access on its approval page, and can change it below.')}</p></div>
         <div class="set-label">${I18n.t('Connector address')}</div>
         <div><code id="mcp-url">${esc(url)}</code> <button class="link-btn" id="mcp-copy">${I18n.t('Copy')}</button>
-          <p class="set-hint" style="margin:4px 0 0">${I18n.t('Add it as a custom connector in the AI service (in Claude: Settings › Connectors › Add custom connector). It then sends you here to approve.')}</p></div>
+          <p class="set-hint" style="margin:4px 0 0">${I18n.t('Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.')}</p></div>
         <div class="set-label">${I18n.t('Only from these IP ranges')}</div>
         <div><label class="mini-toggle"><input type="checkbox" id="mcp-ipf" ${v.ipFilter ? 'checked' : ''}> ${I18n.t('On')}</label>
           <textarea id="mcp-ips" rows="3" style="width:100%" placeholder="160.79.104.0/21">${esc((v.ipAllowlist || []).join('\n'))}</textarea>

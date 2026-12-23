@@ -1735,7 +1735,6 @@
     "Add at least one IP range before turning the IP filter on.": "Preden vklopite filter IP, dodajte vsaj en obseg IP.",
     "AI services allowed to connect": "Storitve UI, ki se smejo povezati",
     "Access token (for tools without OAuth)": "Žeton za dostop (za orodja brez OAuth)",
-    "Add it as a custom connector in the AI service (in Claude: Settings › Connectors › Add custom connector). It then sends you here to approve.": "Dodajte ga kot povezovalnik po meri v storitvi UI (v Claudu: Nastavitve › Povezovalniki › Dodaj povezovalnik po meri). Ta vas nato pošlje sem v odobritev.",
     "Apps on a computer (Claude Desktop, Cursor, VS Code…)": "Aplikacije na računalniku (Claude Desktop, Cursor, VS Code…)",
     "Copy it now — it will not be shown again:": "Kopirajte ga zdaj — ne bo več prikazan:",
     "For a script, an automation (n8n, Home Assistant…) or a local AI that cannot sign in: it sends the token as “Authorization: Bearer …” to the connector address. It gets the mailboxes ticked by default, which you can change afterwards. The token is shown once.": "Za skripto, avtomatizacijo (n8n, Home Assistant…) ali lokalno UI, ki se ne more prijaviti: žeton pošlje kot »Authorization: Bearer …« na naslov povezovalnika. Dobi privzeto označene nabiralnike, ki jih lahko pozneje spremenite. Žeton je prikazan enkrat.",
@@ -1751,7 +1750,8 @@
     "mailboxes changed": "nabiralniki spremenjeni",
     "token created": "žeton ustvarjen",
     "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Ta storitev UI ni na seznamu dovoljenih odjemalcev (Nastavitve › Skrbništvo › Dostop za UI).",
-    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Za obratnim posrednikom nastavite TRUST_PROXY=1 (nikoli »true«, s katerim klicatelj izbere svoj naslov), sicer je vsak klicatelj videti kot posrednik. Dnevnik spodaj kaže naslov vsakega klica."
+    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Za obratnim posrednikom nastavite TRUST_PROXY=1 (nikoli »true«, s katerim klicatelj izbere svoj naslov), sicer je vsak klicatelj videti kot posrednik. Dnevnik spodaj kaže naslov vsakega klica.",
+    "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Dodajte ga kot povezovalnik po meri v storitvi UI (v Claudu: stran Vtičniki › Dodaj › Dodaj povezovalnik po meri). Nato vas pošlje sem v odobritev."
   },
   "prefixes": [
     [

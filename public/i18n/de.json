@@ -1735,7 +1735,6 @@
     "Add at least one IP range before turning the IP filter on.": "Fügen Sie mindestens einen IP-Bereich hinzu, bevor Sie den IP-Filter einschalten.",
     "AI services allowed to connect": "KI-Dienste, die sich verbinden dürfen",
     "Access token (for tools without OAuth)": "Zugriffstoken (für Werkzeuge ohne OAuth)",
-    "Add it as a custom connector in the AI service (in Claude: Settings › Connectors › Add custom connector). It then sends you here to approve.": "Fügen Sie sie im KI-Dienst als benutzerdefinierten Connector hinzu (in Claude: Einstellungen › Connectors › Benutzerdefinierten Connector hinzufügen). Er schickt Sie dann zur Genehmigung hierher.",
     "Apps on a computer (Claude Desktop, Cursor, VS Code…)": "Apps auf einem Computer (Claude Desktop, Cursor, VS Code…)",
     "Copy it now — it will not be shown again:": "Jetzt kopieren — es wird nicht noch einmal angezeigt:",
     "For a script, an automation (n8n, Home Assistant…) or a local AI that cannot sign in: it sends the token as “Authorization: Bearer …” to the connector address. It gets the mailboxes ticked by default, which you can change afterwards. The token is shown once.": "Für ein Skript, eine Automatisierung (n8n, Home Assistant…) oder eine lokale KI, die sich nicht anmelden kann: Sie sendet das Token als „Authorization: Bearer …“ an die Connector-Adresse. Sie erhält die standardmäßig angehakten Postfächer, die Sie danach ändern können. Das Token wird einmal angezeigt.",
@@ -1751,7 +1750,8 @@
     "mailboxes changed": "Postfächer geändert",
     "token created": "Token erstellt",
     "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Dieser KI-Dienst steht nicht auf der Liste der erlaubten Clients (Einstellungen › Administration › KI-Zugriff).",
-    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Hinter einem Reverse-Proxy setzen Sie TRUST_PROXY=1 (nie „true“, damit kann ein Aufrufer seine Adresse selbst wählen), sonst sieht jeder Aufrufer wie der Proxy aus. Das Protokoll unten zeigt die Adresse jedes Aufrufs."
+    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Hinter einem Reverse-Proxy setzen Sie TRUST_PROXY=1 (nie „true“, damit kann ein Aufrufer seine Adresse selbst wählen), sonst sieht jeder Aufrufer wie der Proxy aus. Das Protokoll unten zeigt die Adresse jedes Aufrufs.",
+    "Add it as a custom connector in the AI service (in Claude: the Plugins page › Add › Add custom connector). It then sends you here to approve.": "Fügen Sie sie im KI-Dienst als benutzerdefinierten Connector hinzu (in Claude: Seite Plugins › Hinzufügen › Benutzerdefinierten Connector hinzufügen). Er leitet Sie dann zur Freigabe hierher."
   },
   "prefixes": [
     [
