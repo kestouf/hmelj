@@ -421,7 +421,53 @@ const Compose = (() => {
   }
 
   function setBodyHtml(html) {
-    document.getElementById('c-editor').innerHTML = containStyles(html);
+    const ed = document.getElementById('c-editor');
+    ed.innerHTML = containStyles(html);
+    markUnreadableText(ed);
+  }
+
+  /**
+   * A quoted mail keeps the colours its sender wrote — usually color:#000 on
+   * every paragraph. The reading pane recolours those for the theme
+   * (MessageFrame's applyThemeText), but the composer showed them as written,
+   * so replying in the dark theme turned the quote black on near-black.
+   *
+   * Same rule as the reader — contrast, not theme — but for display only: the
+   * element is MARKED (data-hmelj-fg) and the stylesheet gives marked text the
+   * theme's colour. getBody() strips the mark, so the reply still carries the
+   * sender's own colours to the recipient. Only text the user did not write is
+   * looked at (inside a quote), so a colour picked from the toolbar is never
+   * overridden.
+   */
+  const FG_MARK = 'data-hmelj-fg';
+  function markUnreadableText(ed) {
+    const parse = (str) => {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\)/.exec(str || '');
+      return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null;
+    };
+    const lum = (c) => {
+      const ch = [c.r, c.g, c.b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+    const contrast = (x, y) => { const a = lum(x), b = lum(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+    // What the text sits on: up the tree to the first thing that paints, the
+    // editor's own background if nothing inside the mail does.
+    const bgOf = (el) => {
+      for (let n = el; n && n !== ed.parentElement; n = n.parentElement) {
+        const c = parse(getComputedStyle(n).backgroundColor);
+        if (c && c.a > 0.5) return c;
+      }
+      return parse(getComputedStyle(document.body).backgroundColor);
+    };
+    for (const el of ed.querySelectorAll(`[${FG_MARK}]`)) el.removeAttribute(FG_MARK);
+    for (const q of ed.querySelectorAll('blockquote')) {
+      for (const el of [q, ...q.querySelectorAll('*')]) {
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) continue;
+        const fg = parse(getComputedStyle(el).color);
+        const bg = bgOf(el);
+        if (fg && bg && contrast(fg, bg) < 3) el.setAttribute(FG_MARK, '');
+      }
+    }
   }
   function getBody() {
     if (isPlain()) {
@@ -433,6 +479,7 @@ const Compose = (() => {
     // replace the images the user is looking at, and getBody() runs on every
     // autosave, not just on send.
     const out = ed.cloneNode(true);
+    for (const el of out.querySelectorAll(`[${FG_MARK}]`)) el.removeAttribute(FG_MARK);
     for (const img of out.querySelectorAll('img[data-hmelj-cid]')) {
       img.setAttribute('src', 'cid:' + img.getAttribute('data-hmelj-cid'));
       img.removeAttribute('data-hmelj-cid');
