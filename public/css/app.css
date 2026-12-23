@@ -194,6 +194,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* No browser pull-to-refresh: it reloads the whole app. The message list has
+   its own, which refreshes just the list (public/js/pullRefresh.js). */
+html, body { overscroll-behavior-y: none; }
 body {
   font-family: var(--ui-font);
   font-size: calc(14px * var(--ui-scale));
@@ -603,6 +606,23 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
   list-style: none; margin: 0; padding: 0 0 var(--sab); overflow-y: auto; overflow-x: hidden; flex: 1;
   user-select: none; -webkit-user-select: none;
 }
+/* Pull to refresh (public/js/pullRefresh.js): a disc that comes down from
+   above the list. The pane clips it, so it is hidden until pulled. */
+.msg-list-pane { position: relative; }
+.msg-list { overscroll-behavior-y: contain; }
+.ptr {
+  position: absolute; left: 50%; top: 0; z-index: 5; pointer-events: none;
+  width: 36px; height: 36px; border-radius: 50%; opacity: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface); color: var(--text-dim);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25); border: 1px solid var(--border);
+  transform: translate(-50%, -44px);
+}
+.ptr-icon { font-size: 20px; line-height: 1; display: inline-block; }
+.ptr.ptr-ready { color: var(--accent, #2563eb); }
+.ptr.ptr-spinning { color: var(--accent, #2563eb); }
+.ptr.ptr-spinning .ptr-icon { animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
 .msg-list-loading {
   display: flex; align-items: center; justify-content: center;
   min-height: 100%; color: var(--text-dim); text-align: center;

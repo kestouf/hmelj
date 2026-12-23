@@ -59,6 +59,7 @@ const SHELL = [
   '/js/composeGuards.js',
   '/js/unreadFirst.js',
   '/js/aiCorrect.js',
+  '/js/pullRefresh.js',
   '/js/app.js',
   // Icons drawn into the app's own chrome (see app.js#iconHtml). They are in
   // the shell rather than left to runtime caching because they are on the
