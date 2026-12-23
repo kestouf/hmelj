@@ -25,6 +25,7 @@ set when the release is tagged — entries are never given one in advance.
 
 ### Fixed: attachment sizes read "3072 KB" for a 3 MB file and "0 KB" for a small one — they now read B / KB / MB like the rest of the app
 ### Fixed: tapping a new-mail notification on a phone often opened the app on the inbox instead of that mail — the tap now waits for the app to finish starting, and survives a background app that was frozen or reloaded (the service worker leaves the tap for the page to pick up); in the unified inbox the mail opens there rather than switching account
+### Selecting no longer moves the list: the selection strip takes the place of the icon row at its exact height instead of adding a row under it, the count stays on one line, in Table and Small rows the circle takes the star's place rather than pushing the sender right, and "Select all N in this list" is in the count's menu instead of a banner that pushed the list down
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

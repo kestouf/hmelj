@@ -5285,6 +5285,12 @@ function updateSortHeader() {
 function setSelectMode(on) {
   state.selectMode = on;
   if (!on) { state.selected.clear(); state.selectAllList = null; }
+  // The selection strip stands in for the icon row, at its exact height, so
+  // nothing below moves (measured while that row is still showing).
+  if (on) {
+    const h = $('#msg-list-pane .list-toolbar')?.offsetHeight;
+    if (h) $('#select-toolbar').style.height = h + 'px';
+  }
   $('#msg-list-pane').classList.toggle('select-mode', on);
   $('#select-toolbar').hidden = !on;
   $('#btn-select-mode').classList.toggle('active', on);
@@ -5316,21 +5322,14 @@ function listHasMorePages() {
 }
 
 /**
- * Gmail's banner: once every row on the page is ticked and the list goes on
- * past it, offer the whole list; once the whole list is chosen, say so and
- * offer to go back to just this page.
+ * Gmail's "select all N in this list" lives in the count's menu
+ * (showSelectMenu): a banner that appeared under the strip the moment the last
+ * row on the page was ticked pushed the whole list down. The element stays in
+ * the page, always hidden, for anything that still looks it up.
  */
-function paintSelectAllBanner(pageAll, all) {
+function paintSelectAllBanner() {
   const el = $('#select-all-banner');
-  if (!el) return;
-  if (!state.selectMode || !pageAll || !listHasMorePages()) { el.hidden = true; el.innerHTML = ''; return; }
-  const total = Number(state.total).toLocaleString();
-  el.innerHTML = all
-    ? `<span>${esc(I18n.t('All {n} in this list are selected.').replace('{n}', total))}</span>
-       <button class="link-btn" data-act="page">${esc(I18n.t('Select only this page'))}</button>`
-    : `<span>${esc(I18n.t('All {n} on this page are selected.').replace('{n}', state.messages.length.toLocaleString()))}</span>
-       <button class="link-btn" data-act="list">${esc(I18n.t('Select all {n} in this list').replace('{n}', total))}</button>`;
-  el.hidden = false;
+  if (el) { el.hidden = true; el.innerHTML = ''; }
 }
 
 /** Tick the rows on this page that `pick` accepts (all of them, with no
@@ -5371,6 +5370,11 @@ function showSelectMenu(btn) {
     { label: 'Unread', onClick: () => selectWhere((m) => rowUnread(m)) },
     { label: 'With star', onClick: () => selectWhere((m) => rowStarred(m)) },
     { label: 'Without star', onClick: () => selectWhere((m) => !rowStarred(m)) },
+    // The list goes on past this page: the whole of it, or back to the page.
+    ...(listHasMorePages() ? [state.selectAllList
+      ? { label: I18n.t('Select only this page'), onClick: () => { state.selectAllList = null; updateSelectToolbar(); } }
+      : { label: I18n.t('Select all {n} in this list').replace('{n}', Number(state.total).toLocaleString()),
+          onClick: () => { selectWhere(null); state.selectAllList = listSignature(); updateSelectToolbar(); renderList(); } }] : []),
   ], r.left, r.bottom + 2);
 }
 
