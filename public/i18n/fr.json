@@ -1768,7 +1768,8 @@
     "The AI service answered": "Le service d'IA a répondu",
     "The base URL must start with http:// or https://": "L'URL de base doit commencer par http:// ou https://",
     "Unknown AI provider": "Fournisseur d'IA inconnu",
-    "Could not save the AI tools settings": "Impossible d'enregistrer les réglages des outils IA"
+    "Could not save the AI tools settings": "Impossible d'enregistrer les réglages des outils IA",
+    "Select all messages": "Sélectionner tous les messages"
   },
   "prefixes": [
     [

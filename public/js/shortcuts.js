@@ -163,6 +163,14 @@ const Shortcuts = (() => {
     { keys: ['delete', 'backspace', '#'], help: 'Delete', run: () => actOnCursor((m) => quickDelete(m)) },
     { keys: ['ctrl+q'], help: 'Mark as read', run: () => actOnCursor((m) => setRead(m, true), { advance: false }) },
     { keys: ['ctrl+u'], help: 'Mark as unread', run: () => actOnCursor((m) => setRead(m, false), { advance: false }) },
+    // Every message in the list, as in any mail client — instead of the
+    // browser selecting the whole page's text. Left to the browser where
+    // selecting text IS the point: inside an open message's body (the frame)
+    // and anywhere the list isn't on screen.
+    {
+      keys: ['ctrl+a'], help: 'Select all messages', run: () => selectAllMessages(),
+      when: ({ fromFrame }) => !fromFrame && typeof listOnScreen === 'function' && listOnScreen(),
+    },
 
     { keys: ['e'], help: 'Archive', run: () => actOnCursor((m) => refileIfPossible(m, 'archive')) },
     { keys: ['!'], help: 'Mark as spam', run: () => actOnCursor((m) => refileIfPossible(m, 'junk')) },
@@ -245,7 +253,7 @@ const Shortcuts = (() => {
 
   const KEY_LABELS = {
     arrowdown: '↓', arrowup: '↑', enter: '↵', delete: 'Del', backspace: '⌫',
-    'ctrl+q': 'Ctrl+Q', 'ctrl+u': 'Ctrl+U', 'shift+/': '?',
+    'ctrl+q': 'Ctrl+Q', 'ctrl+u': 'Ctrl+U', 'ctrl+a': 'Ctrl+A', 'shift+/': '?',
   };
   const prettyKey = (k) => KEY_LABELS[k] || k.toUpperCase();
 
@@ -269,6 +277,9 @@ const Shortcuts = (() => {
     const desc = describe(e);
     const binding = BINDINGS.find((b) => b.keys.includes(desc));
     if (!binding) return false;
+    // Checked BEFORE preventDefault, so a key that isn't ours here keeps its
+    // ordinary browser meaning (see ctrl+a).
+    if (binding.when && !binding.when({ fromFrame })) return false;
     // Ctrl+<letter> combinations that we DO claim have to be taken from the
     // browser explicitly; the single letters would otherwise do nothing anyway.
     e.preventDefault?.();

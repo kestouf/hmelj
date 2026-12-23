@@ -10,6 +10,7 @@ set when the release is tagged — entries are never given one in advance.
 ## Unreleased
 
 ### AI tools, off unless an administrator sets an API key or a local model (Settings › Admin › AI tools, or AI_* variables): ✨ menu in the composer (correct keeping the formatting, rephrase, more professional, shorter, translate) and ✨ Summarise on an open message
+### Ctrl+A selects every message in the list instead of the whole page's text (still selects text inside an open message or a text field)
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 
