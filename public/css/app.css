@@ -605,6 +605,9 @@ body.is-offline .icon-btn[disabled] { opacity: .45; }
 .msg-list {
   list-style: none; margin: 0; padding: 0 0 var(--sab); overflow-y: auto; overflow-x: hidden; flex: 1;
   user-select: none; -webkit-user-select: none;
+  /* A long press on a row selects it (app.js#buildRow); no browser callout,
+     link preview or image menu competing for the same press. */
+  -webkit-touch-callout: none;
 }
 /* Pull to refresh (public/js/pullRefresh.js): a disc that comes down from
    above the list. The pane clips it, so it is hidden until pulled. */

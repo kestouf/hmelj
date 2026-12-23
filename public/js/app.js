@@ -3042,15 +3042,27 @@ function bindSwipe(li, m) {
   });
 }
 
-/** Fires fn(x, y) after a ~550ms press-and-hold on a touch device; cancels on move/lift. */
+/** Fires fn(x, y) after a ~550ms press-and-hold on a touch device; cancels on
+ *  lift, on a second finger, or once the finger has really moved — a few
+ *  pixels of thumb wobble is still a press, or a long press would almost never
+ *  survive on a real phone. */
 function bindLongPress(el, fn) {
   let timer = null;
+  let x0 = 0, y0 = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
   el.addEventListener('touchstart', (e) => {
+    cancel();
+    if (e.touches.length !== 1) return;
     const t = e.touches[0];
-    timer = setTimeout(() => fn(t.clientX, t.clientY), 550);
+    x0 = t.clientX; y0 = t.clientY;
+    timer = setTimeout(() => { timer = null; fn(x0, y0); }, 550);
   }, { passive: true });
-  el.addEventListener('touchend', () => clearTimeout(timer));
-  el.addEventListener('touchmove', () => clearTimeout(timer));
+  el.addEventListener('touchend', cancel);
+  el.addEventListener('touchcancel', cancel);
+  el.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (!t || Math.hypot(t.clientX - x0, t.clientY - y0) > 10) cancel();
+  }, { passive: true });
 }
 
 // Which folders count toward an account's unread badge is decided
@@ -5525,8 +5537,8 @@ function buildRow(m) {
     // Ctrl+click (Cmd on a Mac) picks rows out of the list without going to the
     // toolbar's ☑ first — the desktop convention, and what the drag-to-select
     // gesture's space is now free for (see .msg-list's user-select in app.css).
-    // Desktop only: a touch screen has no modifier key, and a long press
-    // already means something else on these rows.
+    // Desktop only: a touch screen has no modifier key — a long press is how a
+    // finger starts a selection there (see the end of buildRow).
     if (multiSelectClick(e) && !state.selectMode && !isMobileViewport()) {
       // Before setSelectMode, which is what re-renders the list — so the row
       // this started from comes back already ticked. It does not clear the set
@@ -5556,8 +5568,40 @@ function buildRow(m) {
     }
     openMessage(m);
   });
-  li.addEventListener('contextmenu', (e) => { e.preventDefault(); showMessageMenu(m, e.clientX, e.clientY); });
-  bindLongPress(li, (x, y) => showMessageMenu(m, x, y));
+  // A finger's long press is selection, as in Gmail and every phone mail app:
+  // it ticks this row and enters select mode, and each tap after that ticks
+  // another. The quick-actions menu that right-click opens on a desktop is a
+  // long press on a row ONCE select mode is on — still one gesture away, and
+  // nothing is lost from it.
+  //
+  // Android Chrome also turns that same press into a `contextmenu` event, a
+  // moment after bindLongPress has fired; left alone it opened the menu on
+  // top of what the press already did. So a contextmenu that follows a touch
+  // is swallowed, and only a mouse's right-click opens the menu from here.
+  let lastTouch = 0;
+  let swallowClickUntil = 0;
+  li.addEventListener('touchstart', () => { lastTouch = Date.now(); }, { passive: true });
+  li.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (Date.now() - lastTouch < 1500) return;
+    showMessageMenu(m, e.clientX, e.clientY);
+  });
+  li.addEventListener('click', (e) => {
+    // The lift that ends a long press can still produce a click on some
+    // browsers; it must not untick the row the press just ticked.
+    if (Date.now() < swallowClickUntil) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+  bindLongPress(li, (x, y) => {
+    if (state.selectMode) { showMessageMenu(m, x, y); return; }
+    swallowClickUntil = Date.now() + 700;
+    // No vibrate() of our own: Android already gives its long-press buzz for
+    // the same press, and a second one right after felt like two presses.
+    for (const k of rowKeys(m)) state.selected.add(k);
+    state.selectAnchorKey = rowKey(m);
+    // Re-renders the list with this row already ticked (it never clears the
+    // set on the way IN).
+    setSelectMode(true);
+  });
   bindSwipe(li, m);
   return li;
 }
