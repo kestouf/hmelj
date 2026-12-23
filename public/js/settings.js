@@ -6737,6 +6737,8 @@ const Settings = (() => {
       await aiPendingSave?.();
     } catch (e) {
       toast(I18n.t('Could not save the AI tools settings') + ': ' + e.message, 5000);
+    }
+    try {
       await mcpPendingSave?.();
     } catch (e) {
       toast(I18n.t('Could not save the AI access settings') + ': ' + e.message, 5000);
