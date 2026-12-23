@@ -21,6 +21,9 @@ set when the release is tagged — entries are never given one in advance.
 ### Calendar on a computer: drag the grid sideways with the mouse, or swipe two fingers on a trackpad, to page — a plain click still works as before
 ### Calendar on a phone: swiping moves only the days, the way a phone calendar does — the hours and weekday names stay put while the neighbouring days are drawn alongside and follow the finger; paging no longer waits on the server, the pages either side are fetched ahead; the page no longer jumps up or down from one to the next (the all-day band stays, the title no longer wraps — the ‹ › arrows give it their room)
 ### Templates can carry a subject and fields: {first_name}, {last_name}, {name}, {email}, {date}, {time}, {my_name}, {my_email} are filled in when the template is inserted — the recipient's name from the To field, the message being answered or Contacts. The subject is only set when the message has none yet, so a reply keeps its "Re:"; a field with no value is left as written so the gap shows
+### Fixed: a new account's signature appeared as "--", "--", then the name — the starting signature already carries the "-- " line and the composer added a second; one is now added only when the signature has none
+
+### Fixed: attachment sizes read "3072 KB" for a 3 MB file and "0 KB" for a small one — they now read B / KB / MB like the rest of the app
 
 ### Unread first: lists unread mail above read mail, from the button above the list or Settings › General (#19)
 

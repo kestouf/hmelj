@@ -3713,7 +3713,7 @@ function renderScheduledPreview(view, data, item) {
     ${data.attachments.length ? `<div class="mv-attachments">${data.attachments.map((f) =>
       // A span, not the .attach-chip anchor a real message uses: the bytes are
       // in the queue file, not behind a URL, so there is nothing to link to.
-      `<span class="attach-chip attach-chip-static">📎 ${esc(f.filename)} <small>(${Math.round(f.size / 1024)} KB)</small></span>`).join('')}</div>` : ''}
+      `<span class="attach-chip attach-chip-static">📎 ${esc(f.filename)} <small>(${fmtBytes(f.size) || '0 B'})</small></span>`).join('')}</div>` : ''}
     </article>`;
 
   const card = $('.mv-card', view);
@@ -7285,13 +7285,13 @@ function buildMessageCard(msg, listEntry, { collapsed = null, inThread = false }
     ${invitationHtml(msg)}
     <div class="mv-body mv-body-slot"></div>
     ${attach.length ? `<div class="mv-attachments">${attach.map((a) =>
-      `<a class="attach-chip" href="${escAttr(API.attachmentUrl(msg.__folder, msg.uid, a.index, msg.__account))}" data-filename="${escAttr(a.filename)}" data-content-type="${escAttr(a.contentType || '')}">📎 ${esc(a.filename)} <small>(${Math.round(a.size / 1024)} KB)</small></a>`).join('')}${
+      `<a class="attach-chip" href="${escAttr(API.attachmentUrl(msg.__folder, msg.uid, a.index, msg.__account))}" data-filename="${escAttr(a.filename)}" data-content-type="${escAttr(a.contentType || '')}">📎 ${esc(a.filename)} <small>(${fmtBytes(a.size) || '0 B'})</small></a>`).join('')}${
       // Only from two up: offering to bundle a single file is a longer way of
       // doing what the chip beside it already does. `download` and a plain
       // href, so this is the browser's own download rather than something this
       // app has to hold in memory and hand over.
       attach.length > 1 ? `<a class="attach-chip attach-chip-all" download href="${escAttr(API.attachmentsZipUrl(msg.__folder, msg.uid, msg.__account))}"
-        title="${escAttr(I18n.t('Download every attachment on this message as one .zip'))}">⤓ ${esc(I18n.t('Download all'))} <small>(${attach.length}, ${Math.round(attach.reduce((n, a) => n + (a.size || 0), 0) / 1024)} KB)</small></a>` : ''
+        title="${escAttr(I18n.t('Download every attachment on this message as one .zip'))}">⤓ ${esc(I18n.t('Download all'))} <small>(${attach.length}, ${fmtBytes(attach.reduce((n, a) => n + (a.size || 0), 0)) || '0 B'})</small></a>` : ''
     }</div>` : ''}`;
 
   // Everything a rebuild of just the iframe needs (theme change) and everything
