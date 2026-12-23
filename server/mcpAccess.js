@@ -333,6 +333,7 @@ const STRINGS = {
     canRead: 'list messages and read them <small>(without marking them read)</small>', canDraft: 'list drafts and <strong>prepare reply drafts</strong>',
     cannot: '<strong>It will not be able to</strong> send, delete, move or mark mail, nor touch settings, accounts, filters, calendars or contacts.',
     signedAs: 'Signed in as {user}. You can revoke this access at any time in Settings › Administration › AI access.',
+    sendsTo: 'The approval goes back to {host}. The name above is the one the service gave itself — if you did not start this from that service, deny.',
     allow: 'Allow', deny: 'Deny', wrote: 'On {date}, {who} wrote:',
   },
   fr: {
@@ -345,6 +346,7 @@ const STRINGS = {
     canRead: 'lister les mails et lire leur contenu <small>(sans les marquer comme lus)</small>', canDraft: 'lister les brouillons et <strong>préparer des brouillons de réponse</strong>',
     cannot: '<strong>Il ne pourra pas</strong> envoyer, supprimer, déplacer ou marquer des mails, ni toucher aux réglages, comptes, filtres, agendas ou contacts.',
     signedAs: 'Connecté en tant que {user}. Vous pourrez révoquer cet accès à tout moment dans Paramètres › Administration › Accès IA.',
+    sendsTo: "L'autorisation sera renvoyée à {host}. Le nom ci-dessus est celui que le service s'est donné : si vous n'avez pas lancé cette demande depuis ce service, refusez.",
     allow: 'Autoriser', deny: 'Refuser', wrote: 'Le {date}, {who} a écrit :',
   },
   de: {
@@ -357,6 +359,7 @@ const STRINGS = {
     canRead: 'Nachrichten auflisten und lesen <small>(ohne sie als gelesen zu markieren)</small>', canDraft: 'Entwürfe auflisten und <strong>Antwortentwürfe vorbereiten</strong>',
     cannot: '<strong>Er kann nicht</strong> senden, löschen, verschieben oder markieren und weder Einstellungen, Konten, Filter, Kalender noch Kontakte ändern.',
     signedAs: 'Angemeldet als {user}. Sie können diesen Zugriff jederzeit unter Einstellungen › Administration › KI-Zugriff widerrufen.',
+    sendsTo: 'Die Genehmigung geht an {host} zurück. Der Name oben ist der, den sich der Dienst selbst gegeben hat — wenn Sie dies nicht von diesem Dienst aus gestartet haben, lehnen Sie ab.',
     allow: 'Erlauben', deny: 'Ablehnen', wrote: 'Am {date} schrieb {who}:',
   },
   sl: {
@@ -369,6 +372,7 @@ const STRINGS = {
     canRead: 'navajal sporočila in jih bral <small>(ne da bi jih označil kot prebrana)</small>', canDraft: 'navajal osnutke in <strong>pripravljal osnutke odgovorov</strong>',
     cannot: '<strong>Ne bo mogel</strong> pošiljati, brisati, premikati ali označevati sporočil niti spreminjati nastavitev, računov, filtrov, koledarjev ali stikov.',
     signedAs: 'Prijavljeni kot {user}. Ta dostop lahko kadar koli prekličete v Nastavitve › Skrbništvo › Dostop za UI.',
+    sendsTo: 'Odobritev se vrne na {host}. Zgornje ime si je storitev dala sama — če tega niste začeli v tej storitvi, zavrnite.',
     allow: 'Dovoli', deny: 'Zavrni', wrote: '{date} je {who} napisal(a):',
   },
 };
@@ -435,6 +439,12 @@ export function router() {
       return oauthError(res, 400, 'invalid_redirect_uri', 'This AI service is not on the list of allowed clients (Settings › Administration › AI access).');
     }
     const data = load();
+    // Registrations that never led to an approval are dropped after a day, so
+    // strangers registering cannot fill the table and lock out real services.
+    const live = new Set(data.grants.filter((g) => !g.revoked).map((g) => g.clientId));
+    for (const [id, c] of Object.entries(data.clients)) {
+      if (!live.has(id) && Date.now() - Date.parse(c.createdAt || 0) > 24 * 3600e3) delete data.clients[id];
+    }
     if (Object.keys(data.clients).length >= 50) return oauthError(res, 400, 'invalid_client_metadata', 'Too many registered clients.');
     const clientId = 'mcp_' + token(12);
     const authMethod = ['client_secret_post', 'client_secret_basic'].includes(b.token_endpoint_auth_method) ? b.token_endpoint_auth_method : 'none';
@@ -496,6 +506,7 @@ export function router() {
 <p>${t('mayFor')}</p>${boxes}
 <ul><li>${t('canRead')}</li>${data.allowDrafts !== false ? `<li>${t('canDraft')}</li>` : ''}</ul>
 <p>${t('cannot')}</p>
+<p><small>${esc(t('sendsTo', { host: new URL(redirectUri).host }))}</small></p>
 <p><small>${esc(t('signedAs', { user: s0.displayUsername || s0.username }))}</small></p>
 <div class="btns"><button class="ok" name="decision" value="allow">${t('allow')}</button><button name="decision" value="deny">${t('deny')}</button></div></form>`));
   });
@@ -545,6 +556,9 @@ export function router() {
   function issue(data, grant) {
     const access = token(32), refresh = token(32);
     accessTokens.set(sha(access), { grantId: grant.id, exp: Date.now() + ACCESS_TTL_MS });
+    // The one just replaced is kept as a tripwire: if it is ever presented
+    // again, someone else holds a copy (OAuth 2.1 §4.3.1) — see below.
+    grant.prevRefreshHashes = [grant.refreshHash, ...(grant.prevRefreshHashes || [])].filter(Boolean).slice(0, 5);
     grant.refreshHash = sha(refresh);
     grant.refreshExp = Date.now() + REFRESH_TTL_MS;
     save(data);
@@ -573,6 +587,15 @@ export function router() {
     }
     if (b.grant_type === 'refresh_token') {
       const h = sha(b.refresh_token || '');
+      // A refresh token that was already rotated away: either the client
+      // retried, or it was stolen and both sides now hold one. There is no
+      // telling which, so the access ends and must be approved again.
+      const replayed = data.grants.find((g) => !g.revoked && (g.prevRefreshHashes || []).includes(h));
+      if (replayed) {
+        adminRevoke(replayed.id);
+        addLog({ kind: 'refresh-reuse', grant: replayed.id, ip: req.ip });
+        return oauthError(res, 400, 'invalid_grant', 'Refresh token reused — access revoked');
+      }
       const grant = data.grants.find((g) => !g.revoked && g.refreshHash === h && g.clientId === client.id);
       if (!grant || (grant.refreshExp || 0) < Date.now()) return oauthError(res, 400, 'invalid_grant');
       return res.json(issue(data, grant));
@@ -814,6 +837,9 @@ const TOOLS = {
       date: m.date ? new Date(m.date).toISOString() : null,
       from: addrs(m.from), to: addrs(m.to), cc: addrs(m.cc), reply_to: addrs(m.replyTo),
       subject: m.subject, body: cut(text, 30000),
+      // A Reply-To on another domain than From is how many phishing and
+      // invoice-fraud mails redirect the answer; say so plainly.
+      reply_to_differs: replyToDiffers(m),
       attachments: (m.attachments || []).map((x) => ({ filename: x.filename, size: x.size, type: x.contentType })),
     };
     if (a.include_thread !== false && config.cacheEnabled && deps.threadScopeFolders) {
@@ -867,9 +893,18 @@ const TOOLS = {
     };
     const draftUid = await deps.saveDraft(payload, acc, null);
     try { deps.linkDraft?.(payload, acc, draftUid); } catch { /* the "unsent reply" marker is a nicety */ }
-    return { saved: true, sent: false, account: acc.email, drafts_folder: acc.draftsFolder, draft_uid: draftUid, to: payload.to, cc: payload.cc || '', subject };
+    return {
+      saved: true, sent: false, account: acc.email, drafts_folder: acc.draftsFolder, draft_uid: draftUid, to: payload.to, cc: payload.cc || '', subject,
+      ...(replyToDiffers(m) ? { warning: 'The original asks for replies to go to a different domain than its sender (Reply-To). The draft is addressed there — tell the owner to check it before sending.' } : {}),
+    };
   },
 };
+
+function replyToDiffers(m) {
+  const dom = (a) => String(a?.address || '').split('@')[1]?.toLowerCase() || '';
+  const from = dom(m.from?.[0]);
+  return !!(m.replyTo || []).find((r) => dom(r) && from && dom(r) !== from);
+}
 
 function signatureHtml(identity) {
   if (!identity) return '';
@@ -888,6 +923,7 @@ function sanitizeQuote(html) {
   return sanitizeHtml(String(html), {
     allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'span', 'font', 'center']),
     allowedAttributes: { '*': ['style', 'align', 'dir'], a: ['href', 'title'], img: ['src', 'alt', 'width', 'height'], font: ['color', 'face', 'size'], td: ['colspan', 'rowspan', 'width', 'valign', 'bgcolor'], table: ['width', 'cellpadding', 'cellspacing', 'border', 'bgcolor'] },
-    allowedSchemes: ['http', 'https', 'mailto', 'cid', 'data'],
+    allowedSchemes: ['http', 'https', 'mailto', 'cid'],
+    allowedSchemesByTag: { img: ['http', 'https', 'cid', 'data'] },
   });
 }

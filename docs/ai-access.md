@@ -71,8 +71,13 @@ which you can change afterwards like any other access.
   token requests are limited per address.
 - **Optional IP filter**: only accept calls from given IPv4 ranges. One click fills in
   the ranges Anthropic publishes for its connectors. Behind a reverse proxy, set
-  `TRUST_PROXY` so Hmelj sees the real caller; the call log shows the address of every
+  `TRUST_PROXY=1` (one proxy) so Hmelj sees the real caller — never `TRUST_PROXY=true`, which lets a
+  caller choose its own address with `X-Forwarded-For` and walk past the filter; the call log shows the address of every
   call, so you can check before turning the filter on.
+- **Stolen refresh token**: refresh tokens rotate, and presenting one that was already
+  rotated away revokes the access (OAuth 2.1 §4.3.1) — someone else holds a copy.
+- **Approval page** shows where the approval goes (the redirect host), since the
+  client's name is chosen by the client itself.
 - **Call log**: every call, approval, registration and refusal — tool, mailbox,
   address — without message content or draft text.
 

@@ -5485,7 +5485,7 @@ const Settings = (() => {
         <div><label class="mini-toggle"><input type="checkbox" id="mcp-ipf" ${v.ipFilter ? 'checked' : ''}> ${I18n.t('On')}</label>
           <textarea id="mcp-ips" rows="3" style="width:100%" placeholder="160.79.104.0/21">${esc((v.ipAllowlist || []).join('\n'))}</textarea>
           <button class="link-btn" id="mcp-anthropic">${I18n.t('Use the ranges Anthropic publishes')}</button>
-          <p class="set-hint" style="margin:4px 0 0">${I18n.t('Behind a reverse proxy, Hmelj must be told to trust it (TRUST_PROXY), or every caller looks like the proxy. The log below shows the address each call came from.')}</p></div>
+          <p class="set-hint" style="margin:4px 0 0">${I18n.t('Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.')}</p></div>
       </div>
       <p><button class="btn-sm" id="mcp-save">${I18n.t('Save')}</button></p>
       <p class="set-section" style="border:0;margin-top:14px">${I18n.t('Active accesses')}</p>

@@ -1715,7 +1715,6 @@
     "Active accesses": "Aktive Zugriffe",
     "Allow AI access": "KI-Zugriff erlauben",
     "Approved": "Genehmigt",
-    "Behind a reverse proxy, Hmelj must be told to trust it (TRUST_PROXY), or every caller looks like the proxy. The log below shows the address each call came from.": "Hinter einem Reverse-Proxy muss Hmelj ihm vertrauen (TRUST_PROXY), sonst sieht jeder Aufrufer wie der Proxy aus. Das Protokoll unten zeigt die Adresse jedes Aufrufs.",
     "Call log": "Aufrufprotokoll",
     "Connector address": "Connector-Adresse",
     "No mail account yet.": "Noch kein E-Mail-Konto.",
@@ -1751,7 +1750,8 @@
     "What it may do": "Was er darf",
     "mailboxes changed": "Postfächer geändert",
     "token created": "Token erstellt",
-    "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Dieser KI-Dienst steht nicht auf der Liste der erlaubten Clients (Einstellungen › Administration › KI-Zugriff)."
+    "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Dieser KI-Dienst steht nicht auf der Liste der erlaubten Clients (Einstellungen › Administration › KI-Zugriff).",
+    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Hinter einem Reverse-Proxy setzen Sie TRUST_PROXY=1 (nie „true“, damit kann ein Aufrufer seine Adresse selbst wählen), sonst sieht jeder Aufrufer wie der Proxy aus. Das Protokoll unten zeigt die Adresse jedes Aufrufs."
   },
   "prefixes": [
     [

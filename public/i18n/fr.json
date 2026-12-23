@@ -1715,7 +1715,6 @@
     "Active accesses": "Accès actifs",
     "Allow AI access": "Autoriser l'accès IA",
     "Approved": "Autorisé le",
-    "Behind a reverse proxy, Hmelj must be told to trust it (TRUST_PROXY), or every caller looks like the proxy. The log below shows the address each call came from.": "Derrière un proxy inverse, Hmelj doit lui faire confiance (TRUST_PROXY), sinon chaque appel semble venir du proxy. Le journal ci-dessous montre l'adresse d'où vient chaque appel.",
     "Call log": "Journal des appels",
     "Connector address": "Adresse du connecteur",
     "No mail account yet.": "Aucun compte mail pour l'instant.",
@@ -1751,7 +1750,8 @@
     "What it may do": "Ce qu'il peut faire",
     "mailboxes changed": "boîtes modifiées",
     "token created": "jeton créé",
-    "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Ce service d'IA n'est pas dans la liste des clients autorisés (Paramètres › Administration › Accès IA)."
+    "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "Ce service d'IA n'est pas dans la liste des clients autorisés (Paramètres › Administration › Accès IA).",
+    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Derrière un proxy inverse, réglez TRUST_PROXY=1 (jamais « true », qui laisse l'appelant choisir son adresse), sinon chaque appel semble venir du proxy. Le journal ci-dessous montre l'adresse d'où vient chaque appel."
   },
   "prefixes": [
     [

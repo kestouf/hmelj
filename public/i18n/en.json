@@ -1715,7 +1715,6 @@
     "Active accesses": "Active accesses",
     "Allow AI access": "Allow AI access",
     "Approved": "Approved",
-    "Behind a reverse proxy, Hmelj must be told to trust it (TRUST_PROXY), or every caller looks like the proxy. The log below shows the address each call came from.": "Behind a reverse proxy, Hmelj must be told to trust it (TRUST_PROXY), or every caller looks like the proxy. The log below shows the address each call came from.",
     "Call log": "Call log",
     "Connector address": "Connector address",
     "No mail account yet.": "No mail account yet.",
@@ -1751,7 +1750,8 @@
     "What it may do": "What it may do",
     "mailboxes changed": "mailboxes changed",
     "token created": "token created",
-    "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "This AI service is not on the list of allowed clients (Settings › Administration › AI access)."
+    "This AI service is not on the list of allowed clients (Settings › Administration › AI access).": "This AI service is not on the list of allowed clients (Settings › Administration › AI access).",
+    "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from.": "Behind a reverse proxy, set TRUST_PROXY=1 (never “true”, which lets callers pick their own address), or every caller looks like the proxy. The log below shows the address each call came from."
   },
   "prefixes": [
     [
