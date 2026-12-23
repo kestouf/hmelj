@@ -1759,7 +1759,8 @@
     "Remove the stored API key? The AI tools turn off for everyone until a new one is set.": "Den gespeicherten API-Schlüssel entfernen? Die KI-Werkzeuge sind dann für alle aus, bis ein neuer eingetragen ist.",
     "The AI service answered": "Der KI-Dienst hat geantwortet",
     "The base URL must start with http:// or https://": "Die Basis-URL muss mit http:// oder https:// beginnen",
-    "Unknown AI provider": "Unbekannter KI-Anbieter"
+    "Unknown AI provider": "Unbekannter KI-Anbieter",
+    "Could not save the AI tools settings": "Die Einstellungen der KI-Werkzeuge konnten nicht gespeichert werden"
   },
   "prefixes": [
     [

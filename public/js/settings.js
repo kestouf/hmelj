@@ -5386,6 +5386,9 @@ const Settings = (() => {
       </div>`;
   }
 
+  // Set by bindAiToolsCard: saves the AI tools card if it was changed.
+  let aiPendingSave = null;
+
   function bindAiToolsCard() {
     const card = document.getElementById('ai-card');
     if (!card) return;
@@ -5396,14 +5399,22 @@ const Settings = (() => {
       // The composer and the reader read this from the session.
       try { const s = await API.get('/api/session'); if (s?.ai !== undefined) state.session.ai = s.ai; } catch { /* next load */ }
     };
+    // Read from the card itself: after a tab switch it is no longer in the page.
+    const saveCard = () => API.adminSaveAI({
+      provider: card.querySelector('#ai-provider').value,
+      apiKey: card.querySelector('#ai-key').value,
+      model: card.querySelector('#ai-model').value.trim(),
+      baseUrl: card.querySelector('#ai-base').value.trim(),
+    });
+    // The footer Save saves every tab (see saveSettings), so it carries a
+    // change made here too, not only this card's own button.
+    let dirty = false;
+    card.querySelectorAll('input, select').forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { dirty = true; }));
+    aiPendingSave = async () => { if (dirty) { await saveCard(); dirty = false; if (card.isConnected) await refresh(); } };
     document.getElementById('ai-save').addEventListener('click', async () => {
       try {
-        await API.adminSaveAI({
-          provider: document.getElementById('ai-provider').value,
-          apiKey: document.getElementById('ai-key').value,
-          model: document.getElementById('ai-model').value.trim(),
-          baseUrl: document.getElementById('ai-base').value.trim(),
-        });
+        await saveCard();
+        dirty = false;
         toast(I18n.t('Saved'));
         await refresh();
       } catch (e) { toast('Save failed: ' + e.message, 6000); }
@@ -6396,6 +6407,7 @@ const Settings = (() => {
    * Folders once, and the next plain open is still Folders. */
   async function open(startTab) {
     draft = { ...state.settings };
+    aiPendingSave = null; // nothing pending from an earlier visit
     identities = structuredClone(state.identities);
     filters = await API.filters();
     subjectRules = await API.subjectRules();
@@ -6523,6 +6535,11 @@ const Settings = (() => {
       // below, which is what makes a rename or reorder show without a reload.
     } catch (e) {
       toast(I18n.t('Could not save the saved searches') + ': ' + e.message, 5000);
+    }
+    try {
+      await aiPendingSave?.();
+    } catch (e) {
+      toast(I18n.t('Could not save the AI tools settings') + ': ' + e.message, 5000);
     }
     try {
       // Compose is told directly, so the 📋 button appears or disappears
