@@ -5447,6 +5447,60 @@ const Settings = (() => {
     return API.adminSavePreset(input, p?.id);
   }
 
+  /* ---- AI access over MCP (server/mcpAccess.js) ----
+   * An assistant (a claude.ai custom connector) that may read the mailboxes
+   * ticked here and prepare reply drafts in them — never send, delete, move or
+   * mark. Off, and nothing exposed, until an administrator says otherwise. */
+  async function renderMcpCard() {
+    const host = document.getElementById('mcp-card');
+    if (!host) return;
+    let v, logRows = [];
+    try { [v, logRows] = await Promise.all([API.adminMcp(), API.adminMcpLog().catch(() => [])]); }
+    catch (e) { host.innerHTML = `<p class="set-hint">${esc(e.message)}</p>`; return; }
+    const own = (state.accounts || []).filter((a) => !a.sharedFrom && !a.shared);
+    const url = location.origin + '/mcp';
+    const when = (t) => (t ? new Date(t).toLocaleString() : '—');
+    const kindLabel = { call: I18n.t('call'), grant: I18n.t('access granted'), register: I18n.t('client registered'), revoke: I18n.t('access revoked'), denied: I18n.t('approval refused'), 'refused-ip': I18n.t('refused (IP)'), 'rate-limited': I18n.t('rate limited') };
+    host.innerHTML = `
+      <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets an AI assistant (a Claude custom connector) read the mailboxes ticked below and prepare reply drafts in them. It can never send, delete, move or mark mail, nor change any setting. Approving it needs you signed in here; you can revoke it at any time.')}</p>
+      <label class="mini-toggle"><input type="checkbox" id="mcp-enabled" ${v.enabled ? 'checked' : ''}> ${I18n.t('Allow AI access')}</label>
+      <div class="set-grid" style="margin-top:10px">
+        <div class="set-label">${I18n.t('Mailboxes it may read')}</div>
+        <div>${own.length ? own.map((a) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="mcp-acc" value="${escAttr(a.id)}" ${v.exposed.includes(a.id) ? 'checked' : ''}> ${esc(a.label)} &lt;${esc(a.email)}&gt;</label>`).join('') : esc(I18n.t('No mail account yet.'))}</div>
+        <div class="set-label">${I18n.t('Connector address')}</div>
+        <div><code id="mcp-url">${esc(url)}</code> <button class="link-btn" id="mcp-copy">${I18n.t('Copy')}</button>
+          <p class="set-hint" style="margin:4px 0 0">${I18n.t('In Claude: Settings › Connectors › Add custom connector, paste this address. Claude then sends you here to approve.')}</p></div>
+        <div class="set-label">${I18n.t('Only from these IP ranges')}</div>
+        <div><label class="mini-toggle"><input type="checkbox" id="mcp-ipf" ${v.ipFilter ? 'checked' : ''}> ${I18n.t('On')}</label>
+          <textarea id="mcp-ips" rows="3" style="width:100%" placeholder="160.79.104.0/21">${esc((v.ipAllowlist || []).join('\n'))}</textarea>
+          <button class="link-btn" id="mcp-anthropic">${I18n.t('Use the ranges Anthropic publishes')}</button>
+          <p class="set-hint" style="margin:4px 0 0">${I18n.t('Behind a reverse proxy, Hmelj must be told to trust it (TRUST_PROXY), or every caller looks like the proxy. The log below shows the address each call came from.')}</p></div>
+      </div>
+      <p><button class="btn-sm" id="mcp-save">${I18n.t('Save')}</button></p>
+      <p class="set-section" style="border:0;margin-top:14px">${I18n.t('Active accesses')}</p>
+      <div class="card-list">${v.grants.length ? v.grants.map((g) => `<div class="card" data-mcpg="${escAttr(g.id)}" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><strong>${esc(g.client)}</strong> <small>(${esc(g.owner)})</small><br><small>${I18n.t('Approved')} ${esc(when(g.createdAt))} · ${I18n.t('last used')} ${esc(when(g.lastUsedAt))} · ${g.calls} ${I18n.t('calls')}</small></div><button class="btn-sm danger mcp-revoke">${I18n.t('Revoke')}</button></div>`).join('') : `<p class="set-hint">${I18n.t('None.')}</p>`}</div>
+      <details style="margin-top:10px"><summary>${I18n.t('Call log')} (${logRows.length})</summary>
+        <div style="max-height:260px;overflow:auto;font-size:12px">${logRows.map((l) => `<div>${esc(when(l.at))} · ${esc(kindLabel[l.kind] || l.kind)}${l.tool ? ' · <code>' + esc(l.tool) + '</code>' : ''}${l.account ? ' · ' + esc(l.account) : ''}${l.ok === false ? ' · ⚠️ ' + esc(l.error || '') : ''}${l.ip ? ' · ' + esc(l.ip) : ''}</div>`).join('') || esc(I18n.t('Nothing yet.'))}</div></details>`;
+    host.querySelector('#mcp-copy').addEventListener('click', () => { navigator.clipboard?.writeText(url).then(() => toast(I18n.t('Copied') + ' ✓')).catch(() => {}); });
+    host.querySelector('#mcp-anthropic').addEventListener('click', () => { host.querySelector('#mcp-ips').value = v.anthropicRanges.join('\n'); });
+    host.querySelector('#mcp-save').addEventListener('click', async () => {
+      try {
+        await API.adminSaveMcp({
+          enabled: host.querySelector('#mcp-enabled').checked,
+          exposed: [...host.querySelectorAll('.mcp-acc:checked')].map((i) => i.value),
+          ipFilter: host.querySelector('#mcp-ipf').checked,
+          ipAllowlist: host.querySelector('#mcp-ips').value.split(/[\s,]+/).filter(Boolean),
+        });
+        toast(I18n.t('Saved') + ' ✓');
+        renderMcpCard();
+      } catch (e) { toast(e.message); }
+    });
+    host.querySelectorAll('.mcp-revoke').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await Dialog.confirm(I18n.t('Revoke this access? The assistant will have to be approved again.'), { okLabel: I18n.t('Revoke'), danger: true }))) return;
+      try { await API.adminRevokeMcp(b.closest('[data-mcpg]').dataset.mcpg); renderMcpCard(); } catch (e) { toast(e.message); }
+    }));
+  }
+
   async function renderAdmin() {
     body().innerHTML = `<p class="set-hint" style="grid-column:auto">Loading…</p>`;
     [adminUsers, adminSettings, adminPresets, adminOAuth, adminFonts] = await Promise.all([API.adminUsers(), API.adminSettings(), API.presets(), API.adminOAuth().catch(() => []), API.fonts()]);
@@ -5457,6 +5511,8 @@ const Settings = (() => {
       <p class="set-section" style="border:0;margin-top:20px">${I18n.t('OAuth providers')}</p>
       <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets users add mail accounts by signing in with the provider instead of storing a password — required for Outlook.com and Microsoft 365, which no longer accept passwords for IMAP/SMTP, and the alternative to an app password for Gmail. Register an application with the provider, then paste its client ID (and, for Google, its client secret) here. Each provider says below exactly how it has to be registered.')}</p>
       <div class="card-list">${adminOAuth.map(oauthProviderRow).join('')}</div>
+      <p class="set-section" style="border:0;margin-top:20px">${I18n.t('AI access (MCP)')}</p>
+      <div id="mcp-card"><p class="set-hint" style="grid-column:auto">Loading…</p></div>
       <p class="set-section" style="border:0;margin-top:20px">Account presets</p>
       <div class="card-list">${adminPresets.map(presetRow).join('')}</div>
       <p><button class="link-btn" id="ap-add">+ Add preset</button></p>
@@ -5464,6 +5520,8 @@ const Settings = (() => {
       <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Available to every user in the App font / Message font pickers. Select multiple TTF/OTF/WOFF/WOFF2 files at once (e.g. Bookerly-Regular.ttf, Bookerly-Bold.ttf) — family name and style are detected from each filename automatically.')}</p>
       <div class="card-list" id="fnt-list">${adminFonts.map(fontFamilyRow).join('')}</div>
       <p><button class="link-btn" id="fnt-add-family">+ ${I18n.t('Add font family')}</button></p>`;
+
+    renderMcpCard();
 
     body().querySelectorAll('.oa-save').forEach((b) => b.addEventListener('click', async () => {
       const card = b.closest('[data-oap]');

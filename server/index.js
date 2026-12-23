@@ -91,6 +91,7 @@ import { groupByKey, mergeGroupResults } from './unifiedMerge.js';
 import { log } from './log.js';
 import * as pushI18n from './pushI18n.js';
 import * as draftLinks from './draftLinks.js';
+import * as mcpAccess from './mcpAccess.js';
 
 const reqLog = log.scope('http');
 const htmlLog = log.scope('html');
@@ -617,6 +618,21 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// AI access over MCP (server/mcpAccess.js): its own OAuth and its own /mcp
+// endpoint, outside /api and its session cookie on purpose.
+app.use(mcpAccess.router());
+mcpAccess.setDeps({
+  saveDraft,
+  threadScopeFolders,
+  // The same bookkeeping /api/drafts does, so a draft the assistant prepared
+  // shows as "reply unfinished" on the original, and reopening it keeps the
+  // conversation's In-Reply-To/References.
+  linkDraft: (payload, acc, uid) => forgetDraftLink((table) => draftLinks.link(table, {
+    original: payload.original, draftUid: uid, draftFolder: acc.draftsFolder, draftAccountId: acc.id,
+    previousUid: null, subject: payload.subject, inReplyTo: payload.inReplyTo, references: payload.references,
+  })),
+});
+
 // Everything below /api requires a valid session.
 app.use('/api', requireAuth);
 
@@ -626,6 +642,13 @@ function requireAdmin(req, res, next) {
   next();
 }
 app.get('/api/admin/users', requireAdmin, (req, res) => res.json(listUsers()));
+app.get('/api/admin/mcp', requireAdmin, (req, res) => res.json(mcpAccess.adminView(currentUser().userId)));
+app.put('/api/admin/mcp', requireAdmin, wrap(async (req, res) => {
+  try { res.json(mcpAccess.adminSave(currentUser().userId, req.body || {})); }
+  catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+}));
+app.delete('/api/admin/mcp/grants/:id', requireAdmin, (req, res) => res.json({ ok: mcpAccess.adminRevoke(req.params.id) }));
+app.get('/api/admin/mcp/log', requireAdmin, (req, res) => res.json(mcpAccess.adminLog(Math.min(500, +req.query.limit || 100))));
 app.patch('/api/admin/users/:id', requireAdmin, wrap(async (req, res) => {
   try {
     res.json(setUserDisabled(req.params.id, !!req.body?.disabled, currentUser().userId));

@@ -592,6 +592,10 @@ const API = {
   oauthAttach: (state, accountId) => API.post('/api/oauth/attach', { state, accountId }),
   adminOAuth: () => API.get('/api/admin/oauth'),
   adminSaveOAuth: (provider, body) => API.put('/api/admin/oauth/' + encodeURIComponent(provider), body),
+  adminMcp: () => API.get('/api/admin/mcp'),
+  adminSaveMcp: (body) => API.put('/api/admin/mcp', body),
+  adminRevokeMcp: (id) => API.del('/api/admin/mcp/grants/' + encodeURIComponent(id)),
+  adminMcpLog: () => API.get('/api/admin/mcp/log?limit=50'),
 
   presets: () => API.get('/api/presets'),
   // ALLOWED_MAIL_HOSTS (server/mailHosts.js): {hosts: [...] | null}.
