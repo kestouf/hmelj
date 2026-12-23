@@ -648,6 +648,12 @@ app.put('/api/admin/mcp', requireAdmin, wrap(async (req, res) => {
   catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 }));
 app.delete('/api/admin/mcp/grants/:id', requireAdmin, (req, res) => res.json({ ok: mcpAccess.adminRevoke(req.params.id) }));
+app.put('/api/admin/mcp/grants/:id', requireAdmin, (req, res) => {
+  const okk = mcpAccess.adminSetGrantAccounts(currentUser().userId, req.params.id, req.body?.accountIds);
+  if (!okk) return res.status(404).json({ error: 'Not found' });
+  res.json({ ok: true });
+});
+app.post('/api/admin/mcp/tokens', requireAdmin, (req, res) => res.json(mcpAccess.adminCreateToken(currentUser().userId, req.body?.label, req.body?.accountIds)));
 app.get('/api/admin/mcp/log', requireAdmin, (req, res) => res.json(mcpAccess.adminLog(Math.min(500, +req.query.limit || 100))));
 app.patch('/api/admin/users/:id', requireAdmin, wrap(async (req, res) => {
   try {

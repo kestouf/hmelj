@@ -5457,19 +5457,30 @@ const Settings = (() => {
     let v, logRows = [];
     try { [v, logRows] = await Promise.all([API.adminMcp(), API.adminMcpLog().catch(() => [])]); }
     catch (e) { host.innerHTML = `<p class="set-hint">${esc(e.message)}</p>`; return; }
-    const own = (state.accounts || []).filter((a) => !a.sharedFrom && !a.shared);
+    const own = (state.accounts || []).filter((a) => !a.shared);
     const url = location.origin + '/mcp';
     const when = (t) => (t ? new Date(t).toLocaleString() : '—');
-    const kindLabel = { call: I18n.t('call'), grant: I18n.t('access granted'), register: I18n.t('client registered'), revoke: I18n.t('access revoked'), denied: I18n.t('approval refused'), 'refused-ip': I18n.t('refused (IP)'), 'rate-limited': I18n.t('rate limited') };
+    const kindLabel = { call: I18n.t('call'), grant: I18n.t('access granted'), register: I18n.t('client registered'), revoke: I18n.t('access revoked'), denied: I18n.t('approval refused'), 'refused-ip': I18n.t('refused (IP)'), 'rate-limited': I18n.t('rate limited'), token: I18n.t('token created'), scope: I18n.t('mailboxes changed') };
+    const boxList = (cls, ticked) => own.length
+      ? own.map((a) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="${cls}" value="${escAttr(a.id)}" ${ticked.includes(a.id) ? 'checked' : ''}> ${esc(a.label)} &lt;${esc(a.email)}&gt;</label>`).join('')
+      : esc(I18n.t('No mail account yet.'));
+    const presetNames = { claude: 'Claude (claude.ai)', chatgpt: 'ChatGPT', mistral: 'Mistral Le Chat' };
     host.innerHTML = `
-      <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets an AI assistant (a Claude custom connector) read the mailboxes ticked below and prepare reply drafts in them. It can never send, delete, move or mark mail, nor change any setting. Approving it needs you signed in here; you can revoke it at any time.')}</p>
+      <p class="set-hint" style="grid-column:auto;margin:0 0 10px">${I18n.t('Lets an AI assistant read the mailboxes you choose and, if allowed, prepare reply drafts in them. It can never send, delete, move or mark mail, nor change any setting. Each access is approved by you, signed in here, and can be revoked at any time.')}</p>
       <label class="mini-toggle"><input type="checkbox" id="mcp-enabled" ${v.enabled ? 'checked' : ''}> ${I18n.t('Allow AI access')}</label>
       <div class="set-grid" style="margin-top:10px">
-        <div class="set-label">${I18n.t('Mailboxes it may read')}</div>
-        <div>${own.length ? own.map((a) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="mcp-acc" value="${escAttr(a.id)}" ${v.exposed.includes(a.id) ? 'checked' : ''}> ${esc(a.label)} &lt;${esc(a.email)}&gt;</label>`).join('') : esc(I18n.t('No mail account yet.'))}</div>
+        <div class="set-label">${I18n.t('What it may do')}</div>
+        <div><label class="mini-toggle" style="display:block"><input type="checkbox" checked disabled> ${I18n.t('Read mail (without marking it read)')}</label>
+          <label class="mini-toggle" style="display:block"><input type="checkbox" id="mcp-drafts" ${v.allowDrafts ? 'checked' : ''}> ${I18n.t('Prepare reply drafts (never sent)')}</label></div>
+        <div class="set-label">${I18n.t('AI services allowed to connect')}</div>
+        <div>${Object.keys(v.presetHosts).map((k) => `<label class="mini-toggle" style="display:block"><input type="checkbox" class="mcp-preset" value="${escAttr(k)}" ${v.presets.includes(k) ? 'checked' : ''}> ${esc(presetNames[k] || k)}</label>`).join('')}
+          <label class="mini-toggle" style="display:block"><input type="checkbox" id="mcp-loopback" ${v.loopback ? 'checked' : ''}> ${I18n.t('Apps on a computer (Claude Desktop, Cursor, VS Code…)')}</label>
+          <input id="mcp-hosts" style="width:100%;margin-top:4px" placeholder="${escAttr(I18n.t('Other services: host names, comma separated'))}" value="${escAttr((v.customHosts || []).join(', '))}"></div>
+        <div class="set-label">${I18n.t('Mailboxes ticked by default')}</div>
+        <div>${boxList('mcp-acc', v.exposed)}<p class="set-hint" style="margin:4px 0 0">${I18n.t('Proposed when you approve a new access; you choose for each access on its approval page, and can change it below.')}</p></div>
         <div class="set-label">${I18n.t('Connector address')}</div>
         <div><code id="mcp-url">${esc(url)}</code> <button class="link-btn" id="mcp-copy">${I18n.t('Copy')}</button>
-          <p class="set-hint" style="margin:4px 0 0">${I18n.t('In Claude: Settings › Connectors › Add custom connector, paste this address. Claude then sends you here to approve.')}</p></div>
+          <p class="set-hint" style="margin:4px 0 0">${I18n.t('Add it as a custom connector in the AI service (in Claude: Settings › Connectors › Add custom connector). It then sends you here to approve.')}</p></div>
         <div class="set-label">${I18n.t('Only from these IP ranges')}</div>
         <div><label class="mini-toggle"><input type="checkbox" id="mcp-ipf" ${v.ipFilter ? 'checked' : ''}> ${I18n.t('On')}</label>
           <textarea id="mcp-ips" rows="3" style="width:100%" placeholder="160.79.104.0/21">${esc((v.ipAllowlist || []).join('\n'))}</textarea>
@@ -5478,15 +5489,27 @@ const Settings = (() => {
       </div>
       <p><button class="btn-sm" id="mcp-save">${I18n.t('Save')}</button></p>
       <p class="set-section" style="border:0;margin-top:14px">${I18n.t('Active accesses')}</p>
-      <div class="card-list">${v.grants.length ? v.grants.map((g) => `<div class="card" data-mcpg="${escAttr(g.id)}" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><strong>${esc(g.client)}</strong> <small>(${esc(g.owner)})</small><br><small>${I18n.t('Approved')} ${esc(when(g.createdAt))} · ${I18n.t('last used')} ${esc(when(g.lastUsedAt))} · ${g.calls} ${I18n.t('calls')}</small></div><button class="btn-sm danger mcp-revoke">${I18n.t('Revoke')}</button></div>`).join('') : `<p class="set-hint">${I18n.t('None.')}</p>`}</div>
+      <div class="card-list">${v.grants.length ? v.grants.map((g) => `<div class="card" data-mcpg="${escAttr(g.id)}">
+        <div style="display:flex;gap:10px;align-items:center"><div style="flex:1"><strong>${g.kind === 'token' ? '🔑 ' : ''}${esc(g.client)}</strong> <small>(${esc(g.owner)})</small><br><small>${I18n.t('Approved')} ${esc(when(g.createdAt))} · ${I18n.t('last used')} ${esc(when(g.lastUsedAt))} · ${g.calls} ${I18n.t('calls')}</small></div>
+        <button class="btn-sm danger mcp-revoke">${I18n.t('Revoke')}</button></div>
+        ${g.mine ? `<div style="margin-top:6px">${boxList('mcp-gacc', g.accountIds)}<button class="link-btn mcp-gsave">${I18n.t('Save mailboxes')}</button></div>` : ''}
+      </div>`).join('') : `<p class="set-hint">${I18n.t('None.')}</p>`}</div>
+      <details style="margin-top:10px"><summary>${I18n.t('Access token (for tools without OAuth)')}</summary>
+        <p class="set-hint" style="margin:6px 0">${I18n.t('For a script, an automation (n8n, Home Assistant…) or a local AI that cannot sign in: it sends the token as “Authorization: Bearer …” to the connector address. It gets the mailboxes ticked by default, which you can change afterwards. The token is shown once.')}</p>
+        <input id="mcp-tlabel" placeholder="${escAttr(I18n.t('Name, e.g. Morning assistant'))}"> <button class="btn-sm" id="mcp-tcreate">${I18n.t('Create')}</button>
+        <div id="mcp-tout"></div></details>
       <details style="margin-top:10px"><summary>${I18n.t('Call log')} (${logRows.length})</summary>
-        <div style="max-height:260px;overflow:auto;font-size:12px">${logRows.map((l) => `<div>${esc(when(l.at))} · ${esc(kindLabel[l.kind] || l.kind)}${l.tool ? ' · <code>' + esc(l.tool) + '</code>' : ''}${l.account ? ' · ' + esc(l.account) : ''}${l.ok === false ? ' · ⚠️ ' + esc(l.error || '') : ''}${l.ip ? ' · ' + esc(l.ip) : ''}</div>`).join('') || esc(I18n.t('Nothing yet.'))}</div></details>`;
+        <div style="max-height:260px;overflow:auto;font-size:12px">${logRows.map((l) => `<div>${esc(when(l.at))} · ${esc(kindLabel[l.kind] || l.kind)}${l.tool ? ' · <code>' + esc(l.tool) + '</code>' : ''}${l.account ? ' · ' + esc(l.account) : ''}${l.client ? ' · ' + esc(l.client) : ''}${l.ok === false ? ' · ⚠️ ' + esc(l.error || '') : ''}${l.ip ? ' · ' + esc(l.ip) : ''}</div>`).join('') || esc(I18n.t('Nothing yet.'))}</div></details>`;
     host.querySelector('#mcp-copy').addEventListener('click', () => { navigator.clipboard?.writeText(url).then(() => toast(I18n.t('Copied') + ' ✓')).catch(() => {}); });
     host.querySelector('#mcp-anthropic').addEventListener('click', () => { host.querySelector('#mcp-ips').value = v.anthropicRanges.join('\n'); });
     host.querySelector('#mcp-save').addEventListener('click', async () => {
       try {
         await API.adminSaveMcp({
           enabled: host.querySelector('#mcp-enabled').checked,
+          allowDrafts: host.querySelector('#mcp-drafts').checked,
+          presets: [...host.querySelectorAll('.mcp-preset:checked')].map((i) => i.value),
+          loopback: host.querySelector('#mcp-loopback').checked,
+          customHosts: host.querySelector('#mcp-hosts').value.split(/[\s,]+/).filter(Boolean),
           exposed: [...host.querySelectorAll('.mcp-acc:checked')].map((i) => i.value),
           ipFilter: host.querySelector('#mcp-ipf').checked,
           ipAllowlist: host.querySelector('#mcp-ips').value.split(/[\s,]+/).filter(Boolean),
@@ -5495,10 +5518,25 @@ const Settings = (() => {
         renderMcpCard();
       } catch (e) { toast(e.message); }
     });
+    host.querySelectorAll('.mcp-gsave').forEach((b) => b.addEventListener('click', async () => {
+      const card = b.closest('[data-mcpg]');
+      try {
+        await API.adminSetMcpGrant(card.dataset.mcpg, [...card.querySelectorAll('.mcp-gacc:checked')].map((i) => i.value));
+        toast(I18n.t('Saved') + ' ✓');
+      } catch (e) { toast(e.message); }
+    }));
     host.querySelectorAll('.mcp-revoke').forEach((b) => b.addEventListener('click', async () => {
       if (!(await Dialog.confirm(I18n.t('Revoke this access? The assistant will have to be approved again.'), { okLabel: I18n.t('Revoke'), danger: true }))) return;
       try { await API.adminRevokeMcp(b.closest('[data-mcpg]').dataset.mcpg); renderMcpCard(); } catch (e) { toast(e.message); }
     }));
+    host.querySelector('#mcp-tcreate').addEventListener('click', async () => {
+      try {
+        const r = await API.adminCreateMcpToken(host.querySelector('#mcp-tlabel').value);
+        const out = host.querySelector('#mcp-tout');
+        out.innerHTML = `<p class="set-hint" style="margin:8px 0 4px">${I18n.t('Copy it now — it will not be shown again:')}</p><code style="word-break:break-all;user-select:all">${esc(r.token)}</code> <button class="link-btn" id="mcp-tcopy">${I18n.t('Copy')}</button>`;
+        out.querySelector('#mcp-tcopy').addEventListener('click', () => navigator.clipboard?.writeText(r.token).then(() => toast(I18n.t('Copied') + ' ✓')).catch(() => {}));
+      } catch (e) { toast(e.message); }
+    });
   }
 
   async function renderAdmin() {

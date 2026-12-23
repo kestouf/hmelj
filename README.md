@@ -171,6 +171,7 @@ over this connection, and installing it as a PWA requires HTTPS.
 - **Two-step verification**, optional and per user — a code from any authenticator app on top of your password, with ten one-time recovery codes. App passwords are deliberately exempt, so calendar and contacts clients keep working
 - **Sign in with mailbox credentials** (optional) — for your own Postfix/Dovecot server: people sign in with their address and mailbox password, and their Hmelj user and mail account are created on the first sign-in, Roundcube-style. `ALLOWED_MAIL_HOSTS` limits which servers accounts may be added on
 - **Admin panel** — users, sign-up control, OAuth clients, account presets, custom fonts
+- **AI access over MCP** (optional, off by default) — let an AI assistant (a Claude or ChatGPT connector, Claude Desktop, Cursor, or your own automation) read the mailboxes you tick and prepare reply drafts. It cannot send, delete, move or mark anything, and reading leaves mail unread. OAuth 2.1, approved by you while signed in; per-access mailbox choice, IP filter, rate limits and a call log. See [docs/ai-access.md](docs/ai-access.md)
 - **Per-user error log** in plain language, separate from server debug noise
 - **Storage page** — what the server's own cache holds, by category and per account, with safe prunes for cached bodies and analytics
 - **Instant cross-device sync** over Server-Sent Events

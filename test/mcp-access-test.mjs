@@ -104,12 +104,13 @@ try {
   ok(r.status === 401, 'without a Hmelj session the page asks to sign in (no code)');
   r = await fetch(authUrl, { redirect: 'manual', headers: { cookie: call.cookie() } });
   const pageHtml = await r.text();
-  ok(r.status === 200 && pageHtml.includes(USER) && !pageHtml.includes('perso@test.local'), 'the consent page lists only the exposed mailbox');
-  ok(/ne pourra pas/.test(pageHtml), 'and says what the assistant cannot do');
+  ok(r.status === 200 && new RegExp(`value="${pro.id}" checked`).test(pageHtml) && new RegExp(`value="${perso.id}" >`).test(pageHtml),
+    'the consent page offers each mailbox as a box to tick, the default one ticked');
+  ok(/will not be able to|ne pourra pas/.test(pageHtml), 'and says what the assistant cannot do');
   const reqId = /name="request" value="([^"]+)"/.exec(pageHtml)?.[1];
-  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `request=${reqId}&decision=allow` });
+  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `request=${reqId}&decision=allow&acc=${pro.id}` });
   ok(r.status === 400, 'the approval cannot be posted without the session');
-  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId}&decision=allow` });
+  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId}&decision=allow&acc=${pro.id}` });
   const loc = new URL(r.headers.get('location') || 'http://x/');
   const code = loc.searchParams.get('code');
   ok(r.status === 302 && loc.origin === 'https://claude.ai' && code && loc.searchParams.get('state') === 'xyz', 'approved: the code goes back to claude.ai with the state');
@@ -123,7 +124,7 @@ try {
   // fresh code, correct verifier
   r = await fetch(authUrl, { redirect: 'manual', headers: { cookie: call.cookie() } });
   const reqId2 = /name="request" value="([^"]+)"/.exec(await r.text())?.[1];
-  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId2}&decision=allow` });
+  r = await fetch(base + '/mcp-oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: call.cookie() }, body: `request=${reqId2}&decision=allow&acc=${pro.id}` });
   const code2 = new URL(r.headers.get('location')).searchParams.get('code');
   r = await tok({ grant_type: 'authorization_code', code: code2, redirect_uri: REDIRECT, client_id: reg.client_id, code_verifier: verifier });
   const tokens = await r.json();
@@ -183,6 +184,45 @@ try {
   ok(smtp.sent.length === sentBefore, 'nothing reached SMTP');
   m = await mcp('tools/call', { name: 'list_drafts', arguments: {} });
   ok((m.json?.result?.structuredContent?.drafts || []).some((x) => x.subject === 'Re: Devis écran'), 'list_drafts shows it');
+
+  console.log('\nthe mailboxes of one access can be changed afterwards');
+  const gid = (await call('GET', '/api/admin/mcp')).grants[0].id;
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { accountIds: [pro.id, perso.id] });
+  m = await mcp('tools/list', {});
+  ok((m.json.result.tools[0].inputSchema.properties.account.enum || []).length === 2, 'ticking the second mailbox for this access makes it visible to it');
+  await call('PUT', `/api/admin/mcp/grants/${gid}`, { accountIds: [pro.id] });
+
+  console.log('\nread-only mode');
+  await call('PUT', '/api/admin/mcp', { allowDrafts: false });
+  m = await mcp('tools/list', {});
+  ok(!(m.json.result.tools || []).some((t) => t.name === 'create_reply_draft'), 'with drafts switched off the draft tool is not listed');
+  m = await mcp('tools/call', { name: 'create_reply_draft', arguments: { uid: devis.uid, body: 'x' } });
+  ok(m.json?.error, 'and cannot be called');
+  await call('PUT', '/api/admin/mcp', { allowDrafts: true });
+
+  console.log('\nwhich AI services may register');
+  const regWith = (uri) => fetch(base + '/mcp-oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'X', redirect_uris: [uri] }) });
+  ok((await regWith('https://chatgpt.com/connector_platform_oauth_redirect')).status === 400, 'ChatGPT is refused until it is allowed');
+  ok((await regWith('http://127.0.0.1:33418/callback')).status === 400, 'a desktop app (loopback) is refused until allowed');
+  await call('PUT', '/api/admin/mcp', { presets: ['claude', 'chatgpt'], loopback: true, customHosts: ['https://assistant.example.org/x'] });
+  { const rr = await regWith('https://chatgpt.com/connector_platform_oauth_redirect'); const tx = await rr.text(); ok(rr.status === 201, 'ChatGPT registers once allowed', rr.status + ' ' + tx.slice(0, 200)); }
+  ok((await regWith('http://127.0.0.1:33418/callback')).status === 201, 'a desktop app registers once allowed');
+  ok((await regWith('https://assistant.example.org/cb')).status === 201, 'and so does a custom host the administrator added');
+  ok((await regWith('http://evil.test/cb')).status === 400, 'plain http to anything but loopback is still refused');
+  await call('PUT', '/api/admin/mcp', { presets: ['chatgpt'], loopback: false, customHosts: [] });
+  r = await fetch(authUrl, { redirect: 'manual', headers: { cookie: call.cookie() } });
+  ok(r.status === 400, 'a service taken off the list can no longer start an approval');
+  await call('PUT', '/api/admin/mcp', { presets: ['claude'] });
+
+  console.log('\nan access token for tools without OAuth');
+  const tk = await call('POST', '/api/admin/mcp/tokens', { label: 'n8n' });
+  ok(/^hmj_/.test(tk.token), 'a token is created and shown once');
+  m = await mcp('tools/call', { name: 'list_messages', arguments: {} }, tk.token);
+  ok((m.json?.result?.structuredContent?.messages || []).length >= 1, 'it reads the mailboxes ticked by default');
+  ok(!JSON.stringify(await call('GET', '/api/admin/mcp')).includes(tk.token), 'the token itself is never returned again');
+  await call('DELETE', `/api/admin/mcp/grants/${tk.id}`);
+  m = await mcp('tools/list', {}, tk.token);
+  ok(m.status === 401, 'revoked, it stops working');
 
   console.log('\nrefresh rotates, revoke ends it');
   r = await tok({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id });

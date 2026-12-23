@@ -596,6 +596,8 @@ const API = {
   adminSaveMcp: (body) => API.put('/api/admin/mcp', body),
   adminRevokeMcp: (id) => API.del('/api/admin/mcp/grants/' + encodeURIComponent(id)),
   adminMcpLog: () => API.get('/api/admin/mcp/log?limit=50'),
+  adminSetMcpGrant: (id, accountIds) => API.put('/api/admin/mcp/grants/' + encodeURIComponent(id), { accountIds }),
+  adminCreateMcpToken: (label) => API.post('/api/admin/mcp/tokens', { label }),
 
   presets: () => API.get('/api/presets'),
   // ALLOWED_MAIL_HOSTS (server/mailHosts.js): {hosts: [...] | null}.
