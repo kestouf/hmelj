@@ -1775,7 +1775,10 @@
     "Pick the Trash folder first": "Pick the Trash folder first",
     "Trash emptied of mail older than": "Trash emptied of mail older than",
     "Trash kept forever": "Trash kept forever",
-    "Marked as unread": "Marked as unread"
+    "Marked as unread": "Marked as unread",
+    "Subject (optional)": "Subject (optional)",
+    "Fields filled in when a template is inserted, in its subject or text:": "Fields filled in when a template is inserted, in its subject or text:",
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "A field with nothing to fill it (no recipient yet) is left as written, so you can see it."
   },
   "prefixes": [
     [

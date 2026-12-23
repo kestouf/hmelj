@@ -54,6 +54,7 @@ const SHELL = [
   // line, not just the calendar.
   '/js/eventTime.js',
   '/js/fromAddress.js',
+  '/js/templateFields.js',
   '/js/calendar.js',
   '/js/shortcuts.js',
   '/js/composeGuards.js',

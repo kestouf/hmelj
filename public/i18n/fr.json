@@ -1775,7 +1775,10 @@
     "Pick the Trash folder first": "Choisissez d'abord le dossier Corbeille",
     "Trash emptied of mail older than": "Corbeille vidée des mails de plus de",
     "Trash kept forever": "Corbeille conservée sans limite",
-    "Marked as unread": "Marqué comme non lu"
+    "Marked as unread": "Marqué comme non lu",
+    "Subject (optional)": "Objet (facultatif)",
+    "Fields filled in when a template is inserted, in its subject or text:": "Champs remplis à l'insertion d'un modèle, dans son objet ou son texte :",
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Un champ sans valeur (pas encore de destinataire) reste tel quel, pour que vous le voyiez."
   },
   "prefixes": [
     [

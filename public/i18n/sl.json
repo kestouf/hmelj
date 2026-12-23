@@ -1775,7 +1775,10 @@
     "Pick the Trash folder first": "Najprej izberite mapo Smeti",
     "Trash emptied of mail older than": "Smeti se praznijo za pošto, starejšo od",
     "Trash kept forever": "Smeti se nikoli ne praznijo samodejno",
-    "Marked as unread": "Označeno kot neprebrano"
+    "Marked as unread": "Označeno kot neprebrano",
+    "Subject (optional)": "Zadeva (neobvezno)",
+    "Fields filled in when a template is inserted, in its subject or text:": "Polja, ki se izpolnijo ob vstavljanju predloge, v zadevi ali besedilu:",
+    "A field with nothing to fill it (no recipient yet) is left as written, so you can see it.": "Polje brez vrednosti (še ni prejemnika) ostane, kot je zapisano, da ga opazite."
   },
   "prefixes": [
     [
